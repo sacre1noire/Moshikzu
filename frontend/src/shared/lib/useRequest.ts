@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getErrorMessage } from './getErrorMessage'
 
 // То, что хук отдаёт странице
 export interface RequestState<T> {
@@ -35,8 +36,7 @@ export function useRequest<T>(request: () => Promise<T>): RequestState<T> {
                 if (!cancelled) setResult({ request, attempt, data, error: null })
             })
             .catch((err: unknown) => {
-                const message = err instanceof Error ? err.message : 'Неизвестная ошибка'
-                if (!cancelled) setResult({ request, attempt, data: null, error: message })
+                if (!cancelled) setResult({ request, attempt, data: null, error: getErrorMessage(err) })
             })
 
         // Функция очистки: React вызывает её перед следующим запуском эффекта и при уходе со страницы

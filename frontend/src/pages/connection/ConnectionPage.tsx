@@ -1,8 +1,9 @@
 import { Group } from '@mantine/core'
 import { useCallback } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { getConnection } from '../../entities/connection/api'
 import { getConnectionAddress } from '../../entities/connection/model'
+import DeleteConnectionButton from '../../features/delete-connection/DeleteConnectionButton'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
@@ -13,6 +14,7 @@ import Page from '../../shared/ui/Page'
 // на место которого роутер подставляет вкладку (обзор, граф, находки, журнал, таблица)
 function ConnectionPage() {
     const connectionId = useNumberParam('connectionId')
+    const navigate = useNavigate()
 
     // useCallback возвращает ту же самую функцию, пока не изменится connectionId.
     // Без него useRequest видел бы «новый» запрос на каждой отрисовке.
@@ -28,6 +30,13 @@ function ConnectionPage() {
             title={connection?.name ?? 'Подключение'}
             description={connection ? getConnectionAddress(connection) : undefined}
             size="lg"
+            // Та же кнопка, что в списке, но после удаления уходим на главную:
+            // страницы удалённого подключения больше нет
+            actions={
+                connection && (
+                    <DeleteConnectionButton connection={connection} onDeleted={() => navigate('/')} />
+                )
+            }
         >
             <DataState request={request}>
                 {() => (

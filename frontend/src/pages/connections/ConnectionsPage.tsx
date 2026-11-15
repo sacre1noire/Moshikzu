@@ -3,6 +3,7 @@ import { IconPlus } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import { getConnections } from '../../entities/connection/api'
 import ConnectionCard from '../../entities/connection/ConnectionCard'
+import DeleteConnectionButton from '../../features/delete-connection/DeleteConnectionButton'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
 import Page from '../../shared/ui/Page'
@@ -41,13 +42,22 @@ function ConnectionsPage() {
                                 key={connection.id}
                                 connection={connection}
                                 actions={
-                                    <Button
-                                        component={Link}
-                                        to={`/connections/${connection.id}`}
-                                        variant="light"
-                                    >
-                                        Открыть
-                                    </Button>
+                                    // <>...</> — фрагмент: две кнопки без лишней обёртки
+                                    <>
+                                        <Button
+                                            component={Link}
+                                            to={`/connections/${connection.id}`}
+                                            variant="light"
+                                        >
+                                            Открыть
+                                        </Button>
+
+                                        {/* После удаления заново загружаем список — удалённое пропадёт */}
+                                        <DeleteConnectionButton
+                                            connection={connection}
+                                            onDeleted={request.reload}
+                                        />
+                                    </>
                                 }
                             />
                         ))}
