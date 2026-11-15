@@ -1,4 +1,5 @@
-import { Card, List, Stack, Table, Title } from '@mantine/core'
+import { Card, List, Table, Title } from '@mantine/core'
+import Page from '../../shared/ui/Page'
 
 interface ColumnInfo {
     name: string
@@ -67,13 +68,9 @@ const table: TableInfo = {
     ],
 }
 
-function TableDetails() {
+function TableDetailsPage() {
     return (
-        <Stack maw={1000} mx="auto" mt="xl">
-            <Title order={2}>
-                Таблица: {table.name}
-            </Title>
-
+        <Page title={`Таблица: ${table.name}`}>
             <Card withBorder>
                 <Table>
                     <Table.Thead>
@@ -129,8 +126,8 @@ function TableDetails() {
                     ))}
                 </List>
             </Card>
-        </Stack>
+        </Page>
     )
 }
 
-export default TableDetails
+export default TableDetailsPage

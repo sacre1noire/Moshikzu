@@ -1,4 +1,5 @@
-import { Badge, Card, Group, Stack, Text, Title } from '@mantine/core'
+import { Badge, Card, Group, Text } from '@mantine/core'
+import Page from '../../shared/ui/Page'
 
 interface Finding {
     id: string
@@ -39,15 +40,9 @@ const severityLabels = {
     low: 'Низкая',
 }
 
-function Findings() {
+function FindingsPage() {
     return (
-        <Stack maw={800} mx="auto" mt="xl">
-            <Title order={2}>Находки</Title>
-
-            <Text c="dimmed">
-                Обнаруженные проблемы в структуре базы данных
-            </Text>
-
+        <Page title="Находки" description="Обнаруженные проблемы в структуре базы данных">
             {findings.map((finding) => (
                 <Card
                     key={finding.id}
@@ -78,8 +73,8 @@ function Findings() {
                     </Text>
                 </Card>
             ))}
-        </Stack>
+        </Page>
     )
 }
 
-export default Findings
+export default FindingsPage

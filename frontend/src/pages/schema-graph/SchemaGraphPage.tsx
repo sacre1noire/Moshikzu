@@ -9,7 +9,8 @@ import {
 
 import '@xyflow/react/dist/style.css'
 
-import { Box, Stack, Text, Title } from '@mantine/core'
+import { Box } from '@mantine/core'
+import Page from '../../shared/ui/Page'
 
 const nodes: Node[] = [
     {
@@ -55,17 +56,9 @@ const edges: Edge[] = [
     },
 ]
 
-function SchemaGraph() {
+function SchemaGraphPage() {
     return (
-        <Stack px="xl" mt="xl">
-            <Title order={2}>
-                Граф схемы
-            </Title>
-
-            <Text c="dimmed">
-                Связи между таблицами базы данных
-            </Text>
-
+        <Page title="Граф схемы" description="Связи между таблицами базы данных" size="xl">
             <Box h={600}>
                 <ReactFlow
                     nodes={nodes}
@@ -78,8 +71,8 @@ function SchemaGraph() {
                     <MiniMap />
                 </ReactFlow>
             </Box>
-        </Stack >
+        </Page>
     )
 }
 
-export default SchemaGraph
+export default SchemaGraphPage

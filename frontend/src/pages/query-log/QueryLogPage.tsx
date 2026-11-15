@@ -1,4 +1,6 @@
-import { Badge, Code, Stack, Table, Text, Title, } from '@mantine/core'
+import { Badge, Code, Table } from '@mantine/core'
+import Page from '../../shared/ui/Page'
+
 interface QueryLogEntry {
     id: string
     query: string
@@ -39,16 +41,9 @@ const queryLog: QueryLogEntry[] = [
     },
 ]
 
-function QueryLog() {
+function QueryLogPage() {
     return (
-        <Stack maw={1200} mx="auto" mt="xl">
-            <Title order={2}>
-                Журнал запросов
-            </Title>
-
-            <Text c="dimmed">
-                История выполненных SQL-запросов
-            </Text>
+        <Page title="Журнал запросов" description="История выполненных SQL-запросов" size="lg">
             <Table>
                 <Table.Thead>
                     <Table.Tr>
@@ -83,7 +78,8 @@ function QueryLog() {
                     ))}
                 </Table.Tbody>
             </Table>
-        </Stack>
+        </Page>
     )
 }
-export default QueryLog
+
+export default QueryLogPage

@@ -1,6 +1,6 @@
 import { Link, Outlet } from 'react-router-dom'
 import { Container, Group, Paper, Anchor } from '@mantine/core'
-import ThemeToggle from './ThemeToggle'
+import ThemeToggle from '../features/toggle-theme/ThemeToggle'
 
 function Layout() {
     return (

@@ -1,4 +1,5 @@
-import { Card, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Card, SimpleGrid, Text } from '@mantine/core'
+import Page from '../../shared/ui/Page'
 
 interface DashboardStats {
     totalTables: number
@@ -22,17 +23,9 @@ const stats: DashboardStats = {
     lastAnalyzedAt: 'Сегодня, 18:30',
 }
 
-function Dashboard() {
+function DashboardPage() {
     return (
-        <Stack>
-            <Title order={2}>
-                Главная
-            </Title>
-
-            <Text c="dimmed">
-                Сводка по состоянию базы данных
-            </Text>
-
+        <Page title="Главная" description="Сводка по состоянию базы данных" size="lg">
             <SimpleGrid cols={{ base: 1, sm: 3 }}>
                 <Card withBorder>
                     <Text size="xl" fw={700}>
@@ -68,8 +61,8 @@ function Dashboard() {
                     </Text>
                 </Card>
             </SimpleGrid>
-        </Stack>
+        </Page>
     )
 }
 
-export default Dashboard
+export default DashboardPage
