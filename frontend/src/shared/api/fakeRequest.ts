@@ -3,7 +3,7 @@
 const DELAY_MS = 700
 
 // Выполняет getData() через DELAY_MS миллисекунд и возвращает результат как Promise.
-// Если в адресе страницы есть ?fail (например /connections?fail), запрос завершается ошибкой:
+// Если в адресе страницы есть ?fail (например /?fail или /connections/1/findings?fail), запрос завершается ошибкой:
 // так можно проверить, как интерфейс показывает ошибку.
 export function fakeRequest<T>(getData: () => T): Promise<T> {
     return new Promise((resolve, reject) => {

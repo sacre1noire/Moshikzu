@@ -28,3 +28,9 @@ export const RUN_STATUS_COLORS: Record<RunStatus, string> = {
     done: 'green',
     failed: 'red',
 }
+
+// Последний успешно завершённый запуск. Список уже отсортирован «новые сверху»,
+// поэтому первый найденный done — самый свежий. Если таких нет — undefined.
+export function getLatestDoneRun(runs: AnalysisRun[]): AnalysisRun | undefined {
+    return runs.find((run) => run.status === 'done')
+}

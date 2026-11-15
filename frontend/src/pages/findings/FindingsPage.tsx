@@ -1,79 +1,60 @@
-import { Badge, Card, Group, Text } from '@mantine/core'
-import Page from '../../shared/ui/Page'
+import { EmptyState, Stack, Text } from '@mantine/core'
+import { useCallback } from 'react'
+import { getFindings } from '../../entities/finding/api'
+import FindingCard from '../../entities/finding/FindingCard'
+import type { Finding } from '../../entities/finding/model'
+import { getRuns } from '../../entities/run/api'
+import { getLatestDoneRun, type AnalysisRun } from '../../entities/run/model'
+import { formatDate } from '../../shared/lib/formatDate'
+import { useNumberParam } from '../../shared/lib/useNumberParam'
+import { useRequest } from '../../shared/lib/useRequest'
+import DataState from '../../shared/ui/DataState'
 
-interface Finding {
-    id: string
-    table: string
-    title: string
-    severity: 'low' | 'medium' | 'high'
-    description: string
+interface LatestFindings {
+    run: AnalysisRun
+    findings: Finding[]
 }
 
-const findings: Finding[] = [
-    {
-        id: '1',
-        table: 'users',
-        title: 'Слабая политика паролей',
-        severity: 'high',
-        description:
-            'Политика паролей допускает использование слишком простых паролей, что снижает уровень безопасности системы.',
-    },
-    {
-        id: '2',
-        table: 'orders',
-        title: 'Отсутствует внешний ключ',
-        severity: 'medium',
-        description:
-            'В таблице orders отсутствует ограничение внешнего ключа для столбца user_id, что может привести к нарушению целостности данных.',
-    },
-]
-
-const severityColors = {
-    high: 'red',
-    medium: 'yellow',
-    low: 'green',
+// Находки последнего завершённого запуска.
+// null — завершённых запусков нет; DataState покажет это как «пусто».
+async function loadLatestFindings(connectionId: number): Promise<LatestFindings | null> {
+    const runs = await getRuns(connectionId)
+    const run = getLatestDoneRun(runs)
+    if (!run) {
+        return null
+    }
+    const findings = await getFindings(run.id)
+    return { run, findings }
 }
 
-const severityLabels = {
-    high: 'Высокая',
-    medium: 'Средняя',
-    low: 'Низкая',
-}
-
+// Вкладка «Находки»
 function FindingsPage() {
+    const connectionId = useNumberParam('connectionId')
+    const load = useCallback(() => loadLatestFindings(connectionId), [connectionId])
+    const request = useRequest(load)
+
     return (
-        <Page title="Находки" description="Обнаруженные проблемы в структуре базы данных">
-            {findings.map((finding) => (
-                <Card
-                    key={finding.id}
-                    shadow="sm"
-                    padding="lg"
-                    radius="md"
-                    withBorder
-                >
-                    <Group justify="space-between" mb="xs">
-                        <Text fw={500}>
-                            {finding.title}
-                        </Text>
-
-                        <Badge
-                            color={severityColors[finding.severity]}
-                            variant="light"
-                        >
-                            {severityLabels[finding.severity]}
-                        </Badge>
-                    </Group>
-
-                    <Text size="sm" c="dimmed" mb="xs">
-                        Таблица: {finding.table}
+        <DataState
+            request={request}
+            emptyTitle="Нет завершённых запусков анализа"
+            emptyDescription="Находки появятся, когда анализ завершится"
+        >
+            {({ run, findings }) => (
+                <Stack>
+                    <Text size="sm" c="dimmed">
+                        Результаты запуска #{run.id}
+                        {run.finished_at && ` от ${formatDate(run.finished_at)}`}
                     </Text>
 
-                    <Text>
-                        {finding.description}
-                    </Text>
-                </Card>
-            ))}
-        </Page>
+                    {/* Анализ прошёл, но проблем нет — это тоже «пусто», но с другим смыслом */}
+                    {findings.length === 0 ? (
+                        <EmptyState title="Проблем не найдено" description="Схема выглядит хорошо" py="xl" />
+                    ) : (
+                        findings.map((finding) => <FindingCard key={finding.id} finding={finding} />)
+                    )}
+                </Stack>
+            )}
+        </DataState>
     )
 }
 

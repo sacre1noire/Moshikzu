@@ -1,77 +1,63 @@
-import {
-    Background,
-    Controls,
-    MiniMap,
-    ReactFlow,
-    type Node,
-    type Edge,
-} from '@xyflow/react'
-
+import { Box, Text, useComputedColorScheme } from '@mantine/core'
+import { Background, Controls, MiniMap, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { getTables } from '../../entities/table/api'
+import { useNumberParam } from '../../shared/lib/useNumberParam'
+import { useRequest } from '../../shared/lib/useRequest'
+import DataState from '../../shared/ui/DataState'
+import { buildSchemaGraph } from './buildSchemaGraph'
 
-import { Box } from '@mantine/core'
-import Page from '../../shared/ui/Page'
-
-const nodes: Node[] = [
-    {
-        id: 'users',
-        position: { x: 100, y: 100 },
-        data: { label: 'users' },
-    },
-    {
-        id: 'orders',
-        position: { x: 400, y: 250 },
-        data: { label: 'orders' },
-    },
-    {
-        id: 'sessions',
-        position: { x: 400, y: 0 },
-        data: { label: 'sessions' },
-    },
-    {
-        id: 'payments',
-        position: { x: 700, y: 250 },
-        data: { label: 'payments' },
-    },
-]
-
-const edges: Edge[] = [
-    {
-        id: 'orders-users',
-        source: 'orders',
-        target: 'users',
-        label: 'user_id',
-    },
-    {
-        id: 'sessions-users',
-        source: 'sessions',
-        target: 'users',
-        label: 'user_id',
-    },
-    {
-        id: 'payments-orders',
-        source: 'payments',
-        target: 'orders',
-        label: 'order_id',
-    },
-]
-
+// Вкладка «Граф схемы»: таблицы и связи между ними
 function SchemaGraphPage() {
+    const connectionId = useNumberParam('connectionId')
+    const navigate = useNavigate()
+    // Текущая тема Mantine ('light' или 'dark') — чтобы граф тоже стал тёмным
+    const colorScheme = useComputedColorScheme('light')
+
+    const load = useCallback(() => getTables(connectionId), [connectionId])
+    const request = useRequest(load)
+
     return (
-        <Page title="Граф схемы" description="Связи между таблицами базы данных" size="xl">
-            <Box h={600}>
-                <ReactFlow
-                    nodes={nodes}
-                    edges={edges}
-                    fitView
-                    fitViewOptions={{ padding: 0.3, maxZoom: 2 }}
-                >
-                    <Background />
-                    <Controls />
-                    <MiniMap />
-                </ReactFlow>
-            </Box>
-        </Page>
+        <DataState
+            request={request}
+            emptyTitle="Схема ещё не загружена"
+            emptyDescription="Таблицы и связи появятся после первого анализа"
+        >
+            {(tables) => {
+                const { nodes, edges } = buildSchemaGraph(tables)
+
+                return (
+                    <>
+                        <Text size="sm" c="dimmed">
+                            Нажмите на таблицу, чтобы открыть её карточку
+                        </Text>
+
+                        <Box h={600}>
+                            <ReactFlow
+                                nodes={nodes}
+                                edges={edges}
+                                colorMode={colorScheme}
+                                fitView
+                                fitViewOptions={{ padding: 0.3, maxZoom: 2 }}
+                                // Граф только для просмотра: узлы не перетаскиваются и не соединяются вручную
+                                nodesDraggable={false}
+                                nodesConnectable={false}
+                                // node.id — это имя таблицы (см. buildSchemaGraph)
+                                onNodeClick={(_event, node) =>
+                                    navigate(`/connections/${connectionId}/tables/${node.id}`)
+                                }
+                            >
+                                <Background />
+                                <Controls />
+                                <MiniMap />
+                            </ReactFlow>
+                        </Box>
+                    </>
+                )
+            }}
+        </DataState>
     )
 }
 

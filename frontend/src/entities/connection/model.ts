@@ -21,3 +21,8 @@ export interface ConnectionCreate {
     username: string
     password: string
 }
+
+// Адрес подключения одной строкой: shop_admin@localhost:5432/shop
+export function getConnectionAddress(connection: Connection): string {
+    return `${connection.username}@${connection.host}:${connection.port}/${connection.database}`
+}

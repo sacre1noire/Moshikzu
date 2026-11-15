@@ -1,37 +1,23 @@
-import { Link, Outlet } from 'react-router-dom'
-import { Container, Group, Paper, Anchor } from '@mantine/core'
+import { Container, Group, Paper, Text } from '@mantine/core'
+import { Outlet } from 'react-router-dom'
 import ThemeToggle from '../features/toggle-theme/ThemeToggle'
+import NavButton from '../shared/ui/NavButton'
 
+// Общий каркас: шапка с меню сверху, ниже — текущая страница (<Outlet/>)
 function Layout() {
     return (
         <>
             <Paper shadow="sm" withBorder>
                 <Container size="xl">
-                    <Group justify="space-between" py="sm">
-                        <Group>
-                            <Anchor component={Link} to="/">
-                                Главная
-                            </Anchor>
+                    {/* nowrap снаружи: кнопка темы всегда справа; ссылки внутри переносятся на узком экране */}
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" py="sm">
+                        <Group gap="xs">
+                            <Text fw={700} mr="sm">
+                                Moshikzu
+                            </Text>
 
-                            <Anchor component={Link} to="/connection">
-                                Подключение
-                            </Anchor>
-
-                            <Anchor component={Link} to="/schema-graph">
-                                Граф схемы
-                            </Anchor>
-
-                            <Anchor component={Link} to="/findings">
-                                Находки
-                            </Anchor>
-
-                            <Anchor component={Link} to="/table-details">
-                                Детали таблицы
-                            </Anchor>
-
-                            <Anchor component={Link} to="/query-log">
-                                Журнал запросов
-                            </Anchor>
+                            <NavButton to="/">Подключения</NavButton>
+                            <NavButton to="/connections/new">Новое подключение</NavButton>
                         </Group>
 
                         <ThemeToggle />

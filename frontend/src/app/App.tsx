@@ -1,9 +1,12 @@
 import '@mantine/core/styles.css'
 import { MantineProvider } from '@mantine/core'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import ConnectionPage from '../pages/connection/ConnectionPage'
 import ConnectionFormPage from '../pages/connection-form/ConnectionFormPage'
-import DashboardPage from '../pages/dashboard/DashboardPage'
+import ConnectionsPage from '../pages/connections/ConnectionsPage'
 import FindingsPage from '../pages/findings/FindingsPage'
+import NotFoundPage from '../pages/not-found/NotFoundPage'
+import OverviewPage from '../pages/overview/OverviewPage'
 import QueryLogPage from '../pages/query-log/QueryLogPage'
 import SchemaGraphPage from '../pages/schema-graph/SchemaGraphPage'
 import TableDetailsPage from '../pages/table-details/TableDetailsPage'
@@ -16,12 +19,21 @@ function App() {
             <BrowserRouter>
                 <Routes>
                     <Route element={<Layout />}>
-                        <Route index element={<DashboardPage />} />
-                        <Route path="connection" element={<ConnectionFormPage />} />
-                        <Route path="schema-graph" element={<SchemaGraphPage />} />
-                        <Route path="findings" element={<FindingsPage />} />
-                        <Route path="table-details" element={<TableDetailsPage />} />
-                        <Route path="query-log" element={<QueryLogPage />} />
+                        <Route index element={<ConnectionsPage />} />
+                        {/* Точный адрес 'new' важнее параметра ':connectionId', поэтому конфликта нет */}
+                        <Route path="connections/new" element={<ConnectionFormPage />} />
+
+                        {/* Вложенные маршруты: ConnectionPage рисует заголовок и вкладки,
+                            а вкладка подставляется на место его <Outlet/> */}
+                        <Route path="connections/:connectionId" element={<ConnectionPage />}>
+                            <Route index element={<OverviewPage />} />
+                            <Route path="schema" element={<SchemaGraphPage />} />
+                            <Route path="findings" element={<FindingsPage />} />
+                            <Route path="query-log" element={<QueryLogPage />} />
+                            <Route path="tables/:tableName" element={<TableDetailsPage />} />
+                        </Route>
+
+                        <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>
             </BrowserRouter>

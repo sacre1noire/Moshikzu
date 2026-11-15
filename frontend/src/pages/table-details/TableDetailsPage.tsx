@@ -1,132 +1,100 @@
-import { Card, List, Table, Title } from '@mantine/core'
-import Page from '../../shared/ui/Page'
+import { Anchor, Card, List, Stack, Table, Text, Title } from '@mantine/core'
+import { useCallback } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { getTable } from '../../entities/table/api'
+import { useNumberParam } from '../../shared/lib/useNumberParam'
+import { useRequest } from '../../shared/lib/useRequest'
+import DataState from '../../shared/ui/DataState'
 
-interface ColumnInfo {
-    name: string
-    type: string
-    nullable: boolean
-    isPrimaryKey: boolean
-}
-
-interface TableInfo {
-    name: string
-    columns: ColumnInfo[]
-    indexes: string[]
-    foreignKeys: {
-        column: string
-        referencesTable: string
-    }[]
-}
-
-const table: TableInfo = {
-    name: 'orders',
-
-    columns: [
-        {
-            name: 'id',
-            type: 'integer',
-            nullable: false,
-            isPrimaryKey: true,
-        },
-        {
-            name: 'user_id',
-            type: 'integer',
-            nullable: false,
-            isPrimaryKey: false,
-        },
-        {
-            name: 'status',
-            type: 'varchar',
-            nullable: false,
-            isPrimaryKey: false,
-        },
-        {
-            name: 'total_amount',
-            type: 'numeric',
-            nullable: false,
-            isPrimaryKey: false,
-        },
-        {
-            name: 'created_at',
-            type: 'timestamp',
-            nullable: false,
-            isPrimaryKey: false,
-        },
-    ],
-
-    indexes: [
-        'orders_pkey',
-        'idx_orders_user_id',
-        'idx_orders_created_at',
-    ],
-
-    foreignKeys: [
-        {
-            column: 'user_id',
-            referencesTable: 'users',
-        },
-    ],
-}
-
+// Карточка таблицы: /connections/:connectionId/tables/:tableName
 function TableDetailsPage() {
+    const connectionId = useNumberParam('connectionId')
+    // Имя таблицы — строка, поэтому берём его через обычный useParams
+    const { tableName = '' } = useParams()
+
+    const load = useCallback(() => getTable(connectionId, tableName), [connectionId, tableName])
+    const request = useRequest(load)
+
     return (
-        <Page title={`Таблица: ${table.name}`}>
-            <Card withBorder>
-                <Table>
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Название</Table.Th>
-                            <Table.Th>Тип</Table.Th>
-                            <Table.Th>Nullable</Table.Th>
-                            <Table.Th>Первичный ключ</Table.Th>
-                        </Table.Tr>
-                    </Table.Thead>
+        <Stack>
+            <Anchor component={Link} to={`/connections/${connectionId}/schema`} size="sm">
+                ← К графу схемы
+            </Anchor>
 
-                    <Table.Tbody>
-                        {table.columns.map((column) => (
-                            <Table.Tr key={column.name}>
-                                <Table.Td>{column.name}</Table.Td>
-                                <Table.Td>{column.type}</Table.Td>
-                                <Table.Td>
-                                    {column.nullable ? 'Да' : 'Нет'}
-                                </Table.Td>
-                                <Table.Td>
-                                    {column.isPrimaryKey ? 'Да' : 'Нет'}
-                                </Table.Td>
-                            </Table.Tr>
-                        ))}
-                    </Table.Tbody>
-                </Table>
-            </Card>
+            <DataState request={request}>
+                {(table) => (
+                    <Stack>
+                        <Title order={3}>Таблица: {table.name}</Title>
 
-            <Card withBorder>
-                <Title order={4}>
-                    Индексы
-                </Title>
+                        <Card withBorder>
+                            <Table.ScrollContainer minWidth={480}>
+                                <Table>
+                                    <Table.Thead>
+                                        <Table.Tr>
+                                            <Table.Th>Столбец</Table.Th>
+                                            <Table.Th>Тип</Table.Th>
+                                            <Table.Th>Может быть пустым</Table.Th>
+                                            <Table.Th>Первичный ключ</Table.Th>
+                                        </Table.Tr>
+                                    </Table.Thead>
 
-                <List>
-                    {table.indexes.map((index) => (
-                        <List.Item key={index}>
-                            {index}
-                        </List.Item>
-                    ))}
-                </List>
-            </Card>
+                                    <Table.Tbody>
+                                        {table.columns.map((column) => (
+                                            <Table.Tr key={column.name}>
+                                                <Table.Td>{column.name}</Table.Td>
+                                                <Table.Td>{column.type}</Table.Td>
+                                                <Table.Td>{column.nullable ? 'Да' : 'Нет'}</Table.Td>
+                                                <Table.Td>{column.is_primary_key ? 'Да' : 'Нет'}</Table.Td>
+                                            </Table.Tr>
+                                        ))}
+                                    </Table.Tbody>
+                                </Table>
+                            </Table.ScrollContainer>
+                        </Card>
 
-            <Card withBorder>
-                <Title order={4}>
-                    Внешние ключи
-                </Title>
+                        <Card withBorder>
+                            <Title order={4} mb="xs">
+                                Индексы
+                            </Title>
 
-                <List>
-                    {table.foreignKeys.map((foreignKey) => (
-                        <List.Item key={foreignKey.column}>
-                            {foreignKey.column} → {foreignKey.referencesTable}
-                        </List.Item>
-                    ))}
-                </List>
-            </Card>
-        </Page>
+                            <List>
+                                {table.indexes.map((index) => (
+                                    <List.Item key={index}>{index}</List.Item>
+                                ))}
+                            </List>
+                        </Card>
+
+                        <Card withBorder>
+                            <Title order={4} mb="xs">
+                                Внешние ключи
+                            </Title>
+
+                            {table.foreign_keys.length === 0 ? (
+                                <Text size="sm" c="dimmed">
+                                    Таблица ни на кого не ссылается
+                                </Text>
+                            ) : (
+                                <List>
+                                    {table.foreign_keys.map((foreignKey) => (
+                                        <List.Item key={foreignKey.column}>
+                                            {foreignKey.column} →{' '}
+                                            {/* Ссылка на карточку таблицы, на которую указывает ключ */}
+                                            <Anchor
+                                                component={Link}
+                                                to={`/connections/${connectionId}/tables/${foreignKey.references_table}`}
+                                            >
+                                                {foreignKey.references_table}
+                                            </Anchor>
+                                            .{foreignKey.references_column}
+                                        </List.Item>
+                                    ))}
+                                </List>
+                            )}
+                        </Card>
+                    </Stack>
+                )}
+            </DataState>
+        </Stack>
     )
 }
 

@@ -1,84 +1,55 @@
 import { Badge, Code, Table } from '@mantine/core'
-import Page from '../../shared/ui/Page'
+import { useCallback } from 'react'
+import { getQueryLog } from '../../entities/query-log/api'
+import { formatDate } from '../../shared/lib/formatDate'
+import { useNumberParam } from '../../shared/lib/useNumberParam'
+import { useRequest } from '../../shared/lib/useRequest'
+import DataState from '../../shared/ui/DataState'
 
-interface QueryLogEntry {
-    id: string
-    query: string
-    executedAt: string
-    isAnomaly: boolean
-}
-
-const queryLog: QueryLogEntry[] = [
-    {
-        id: '1',
-        query: 'SELECT * FROM orders WHERE user_id = 42',
-        executedAt: 'Сегодня, 18:42',
-        isAnomaly: false,
-    },
-    {
-        id: '2',
-        query: 'SELECT id, status FROM orders WHERE status = \'completed\'',
-        executedAt: 'Сегодня, 18:39',
-        isAnomaly: false,
-    },
-    {
-        id: '3',
-        query: 'SELECT * FROM users WHERE id = 15',
-        executedAt: 'Сегодня, 18:35',
-        isAnomaly: false,
-    },
-    {
-        id: '4',
-        query: 'SELECT * FROM orders',
-        executedAt: 'Сегодня, 18:31',
-        isAnomaly: true,
-    },
-    {
-        id: '5',
-        query: 'SELECT * FROM orders CROSS JOIN users',
-        executedAt: 'Сегодня, 18:27',
-        isAnomaly: true,
-    },
-]
-
+// Вкладка «Журнал запросов»
 function QueryLogPage() {
+    const connectionId = useNumberParam('connectionId')
+    const load = useCallback(() => getQueryLog(connectionId), [connectionId])
+    const request = useRequest(load)
+
     return (
-        <Page title="Журнал запросов" description="История выполненных SQL-запросов" size="lg">
-            <Table>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th>Запрос</Table.Th>
-                        <Table.Th>Время выполнения</Table.Th>
-                        <Table.Th>Статус</Table.Th>
-                    </Table.Tr>
-                </Table.Thead>
+        <DataState
+            request={request}
+            emptyTitle="Журнал пуст"
+            emptyDescription="Здесь появятся SQL-запросы, выполненные в этой базе"
+        >
+            {(entries) => (
+                <Table.ScrollContainer minWidth={640}>
+                    <Table>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Запрос</Table.Th>
+                                <Table.Th>Время выполнения</Table.Th>
+                                <Table.Th>Статус</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
 
-                <Table.Tbody>
-                    {queryLog.map((entry) => (
-                        <Table.Tr key={entry.id}>
-                            <Table.Td>
-                                <Code>
-                                    {entry.query}
-                                </Code>
-                            </Table.Td>
+                        <Table.Tbody>
+                            {entries.map((entry) => (
+                                <Table.Tr key={entry.id}>
+                                    <Table.Td>
+                                        <Code>{entry.query}</Code>
+                                    </Table.Td>
 
-                            <Table.Td>
-                                {entry.executedAt}
-                            </Table.Td>
+                                    <Table.Td>{formatDate(entry.executed_at)}</Table.Td>
 
-                            <Table.Td>
-                                <Badge
-                                    color={entry.isAnomaly ? 'red' : 'gray'}
-                                    variant="light"
-                                >
-                                    {entry.isAnomaly ? 'Аномалия' : 'Норма'}
-                                </Badge>
-                            </Table.Td>
-                        </Table.Tr>
-                    ))}
-                </Table.Tbody>
-            </Table>
-        </Page>
+                                    <Table.Td>
+                                        <Badge color={entry.is_anomaly ? 'red' : 'gray'} variant="light">
+                                            {entry.is_anomaly ? 'Аномалия' : 'Норма'}
+                                        </Badge>
+                                    </Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </DataState>
     )
 }
 
