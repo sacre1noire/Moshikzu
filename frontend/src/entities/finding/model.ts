@@ -23,3 +23,16 @@ export const SEVERITY_COLORS: Record<Severity, string> = {
     medium: 'yellow',
     low: 'green',
 }
+
+// Порядок важности для сортировки: чем меньше число, тем выше в списке
+const SEVERITY_ORDER: Record<Severity, number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+}
+
+// Сначала высокая важность, потом средняя, потом низкая.
+// [...findings] — копия: sort меняет массив на месте, а исходный трогать не нужно
+export function sortBySeverity(findings: Finding[]): Finding[] {
+    return [...findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
+}

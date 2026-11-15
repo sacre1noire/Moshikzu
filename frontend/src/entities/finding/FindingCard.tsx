@@ -1,12 +1,15 @@
-import { Card, Group, Text } from '@mantine/core'
+import { Anchor, Card, Group, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import type { Finding } from './model'
 import SeverityBadge from './SeverityBadge'
 
 interface FindingCardProps {
     finding: Finding
+    // Куда ведёт имя таблицы. Адрес передаёт страница: сущность не знает устройства маршрутов
+    tableHref?: string
 }
 
-function FindingCard({ finding }: FindingCardProps) {
+function FindingCard({ finding, tableHref }: FindingCardProps) {
     return (
         <Card withBorder padding="lg">
             <Group justify="space-between" mb="xs" wrap="nowrap">
@@ -15,7 +18,14 @@ function FindingCard({ finding }: FindingCardProps) {
             </Group>
 
             <Text size="sm" c="dimmed" mb="xs">
-                Таблица: {finding.table_name}
+                Таблица:{' '}
+                {tableHref ? (
+                    <Anchor component={Link} to={tableHref} size="sm">
+                        {finding.table_name}
+                    </Anchor>
+                ) : (
+                    finding.table_name
+                )}
             </Text>
 
             <Text size="sm">{finding.description}</Text>
