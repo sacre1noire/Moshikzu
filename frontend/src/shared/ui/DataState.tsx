@@ -1,6 +1,7 @@
-import { Alert, Button, Center, EmptyState, Loader, Stack, Text } from '@mantine/core'
+import { Alert, Box, Button, Center, EmptyState, Loader, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import type { RequestState } from '../lib/useRequest'
+import classes from './animations.module.css'
 
 interface DataStateProps<T> {
     request: RequestState<T>
@@ -21,6 +22,8 @@ function isEmptyList(data: unknown): boolean {
 
 // Показывает одно из четырёх: загрузку, ошибку, «пусто» или сами данные.
 // Порядок проверок важен: сначала загрузка, потом ошибка, потом пустота.
+// Всё, что приходит на смену индикатору загрузки, появляется плавно (fadeIn),
+// чтобы содержимое не «выпрыгивало» резко.
 function DataState<T>({
     request,
     isEmpty = isEmptyList,
@@ -41,7 +44,7 @@ function DataState<T>({
 
     if (error !== null) {
         return (
-            <Alert color="red" title="Не удалось загрузить данные">
+            <Alert color="red" title="Не удалось загрузить данные" className={classes.fadeIn}>
                 <Stack gap="sm" align="flex-start">
                     <Text size="sm">{error}</Text>
                     <Button size="xs" color="red" onClick={reload}>
@@ -55,13 +58,13 @@ function DataState<T>({
     // После этой проверки TypeScript знает, что дальше data — не null и не undefined
     if (data === null || data === undefined || isEmpty(data)) {
         return (
-            <EmptyState title={emptyTitle} description={emptyDescription} py="xl">
+            <EmptyState title={emptyTitle} description={emptyDescription} py="xl" className={classes.fadeIn}>
                 {emptyAction}
             </EmptyState>
         )
     }
 
-    return <>{children(data)}</>
+    return <Box className={classes.fadeIn}>{children(data)}</Box>
 }
 
 export default DataState

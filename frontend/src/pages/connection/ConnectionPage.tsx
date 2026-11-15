@@ -1,4 +1,4 @@
-import { Group } from '@mantine/core'
+import { Group, Stack } from '@mantine/core'
 import { useCallback } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { getConnection } from '../../entities/connection/api'
@@ -40,7 +40,7 @@ function ConnectionPage() {
         >
             <DataState request={request}>
                 {() => (
-                    <>
+                    <Stack>
                         <Group gap="xs">
                             <NavButton to={basePath}>Обзор</NavButton>
                             <NavButton to={`${basePath}/schema`}>Граф схемы</NavButton>
@@ -49,7 +49,7 @@ function ConnectionPage() {
                         </Group>
 
                         <Outlet />
-                    </>
+                    </Stack>
                 )}
             </DataState>
         </Page>

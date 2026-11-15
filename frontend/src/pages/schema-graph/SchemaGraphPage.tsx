@@ -1,4 +1,4 @@
-import { Box, Text, useComputedColorScheme } from '@mantine/core'
+import { Box, Stack, Text, useComputedColorScheme } from '@mantine/core'
 import { Background, Controls, MiniMap, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useCallback } from 'react'
@@ -29,7 +29,7 @@ function SchemaGraphPage() {
                 const { nodes, edges } = buildSchemaGraph(tables)
 
                 return (
-                    <>
+                    <Stack>
                         <Text size="sm" c="dimmed">
                             Нажмите на таблицу, чтобы открыть её карточку
                         </Text>
@@ -54,7 +54,7 @@ function SchemaGraphPage() {
                                 <MiniMap />
                             </ReactFlow>
                         </Box>
-                    </>
+                    </Stack>
                 )
             }}
         </DataState>

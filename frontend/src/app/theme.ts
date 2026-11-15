@@ -21,6 +21,9 @@ const theme = createTheme({
     defaultRadius: 'md',
 
     fontFamily: 'Nunito, sans-serif',
+
+    // Если в системе включено «уменьшить движение», Mantine отключает свои анимации
+    respectReducedMotion: true,
 })
 
 export default theme

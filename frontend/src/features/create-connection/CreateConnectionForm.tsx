@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { createConnection } from '../../entities/connection/api'
 import type { Connection } from '../../entities/connection/model'
 import { getErrorMessage } from '../../shared/lib/getErrorMessage'
+import classes from '../../shared/ui/animations.module.css'
 
 // Значения полей формы. Порт — number | string: когда поле очищают,
 // NumberInput отдаёт пустую строку '', а не число
@@ -134,7 +135,7 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                 />
 
                 {submitError && (
-                    <Alert color="red" title="Не удалось сохранить подключение">
+                    <Alert color="red" title="Не удалось сохранить подключение" className={classes.fadeIn}>
                         {submitError}
                     </Alert>
                 )}

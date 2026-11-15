@@ -1,0 +1,29 @@
+/*
+  CSS-модуль: Vite превращает имя класса fadeIn в уникальное (например, _fadeIn_1x2y3),
+  поэтому оно не пересечётся с классами из других файлов.
+  В коде: import classes from './animations.module.css' → className={classes.fadeIn}
+*/
+
+/* Плавное появление: элемент проявляется из прозрачного и чуть поднимается на место */
+.fadeIn {
+    animation: fade-in 250ms ease-out;
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Если в системе включено «уменьшить движение» — анимацию не показываем */
+@media (prefers-reduced-motion: reduce) {
+    .fadeIn {
+        animation: none;
+    }
+}
