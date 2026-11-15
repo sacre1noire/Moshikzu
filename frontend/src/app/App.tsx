@@ -1,9 +1,10 @@
 import '@mantine/core/styles.css'
 import { MantineProvider } from '@mantine/core'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ComparePage from '../pages/compare/ComparePage'
 import ConnectionPage from '../pages/connection/ConnectionPage'
 import ConnectionFormPage from '../pages/connection-form/ConnectionFormPage'
+import ConnectionRedirectPage from '../pages/connection-redirect/ConnectionRedirectPage'
 import ConnectionsPage from '../pages/connections/ConnectionsPage'
 import FindingsPage from '../pages/findings/FindingsPage'
 import NotFoundPage from '../pages/not-found/NotFoundPage'
@@ -35,6 +36,16 @@ function App() {
                         </Route>
 
                         <Route path="compare" element={<ComparePage />} />
+
+                        {/* Пункты меню и адреса из лабы 1: ведут на вкладку последнего открытого подключения */}
+                        <Route path="schema-graph" element={<ConnectionRedirectPage tab="schema" />} />
+                        <Route path="findings" element={<ConnectionRedirectPage tab="findings" />} />
+                        <Route path="query-log" element={<ConnectionRedirectPage tab="query-log" />} />
+                        {/* Карточку таблицы открывают из графа, поэтому старый адрес ведёт на граф */}
+                        <Route path="table-details" element={<ConnectionRedirectPage tab="schema" />} />
+                        {/* Старый адрес формы. Navigate просто перенаправляет на новый */}
+                        <Route path="connection" element={<Navigate to="/connections/new" replace />} />
+
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>

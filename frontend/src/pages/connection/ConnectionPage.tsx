@@ -1,7 +1,8 @@
 import { Group, Stack } from '@mantine/core'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { getConnection } from '../../entities/connection/api'
+import { rememberLastConnection } from '../../entities/connection/lastConnection'
 import { getConnectionAddress } from '../../entities/connection/model'
 import DeleteConnectionButton from '../../features/delete-connection/DeleteConnectionButton'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
@@ -24,6 +25,15 @@ function ConnectionPage() {
     // Пока подключение грузится, в заголовке общее слово, потом — его имя
     const connection = request.data
     const basePath = `/connections/${connectionId}`
+
+    // Запоминаем подключение, когда оно загрузилось (значит, оно существует).
+    // Запись в localStorage — действие «во внешнем мире», поэтому в useEffect, а не прямо при отрисовке
+    const loadedId = connection?.id
+    useEffect(() => {
+        if (loadedId !== undefined) {
+            rememberLastConnection(loadedId)
+        }
+    }, [loadedId])
 
     return (
         <Page
