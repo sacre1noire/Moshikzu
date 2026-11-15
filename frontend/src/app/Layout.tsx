@@ -18,6 +18,7 @@ function Layout() {
 
                             <NavButton to="/">Подключения</NavButton>
                             <NavButton to="/connections/new">Новое подключение</NavButton>
+                            <NavButton to="/compare">Сравнение</NavButton>
                         </Group>
 
                         <ThemeToggle />

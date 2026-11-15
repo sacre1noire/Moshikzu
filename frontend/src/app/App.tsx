@@ -1,6 +1,7 @@
 import '@mantine/core/styles.css'
 import { MantineProvider } from '@mantine/core'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import ComparePage from '../pages/compare/ComparePage'
 import ConnectionPage from '../pages/connection/ConnectionPage'
 import ConnectionFormPage from '../pages/connection-form/ConnectionFormPage'
 import ConnectionsPage from '../pages/connections/ConnectionsPage'
@@ -33,6 +34,7 @@ function App() {
                             <Route path="tables/:tableName" element={<TableDetailsPage />} />
                         </Route>
 
+                        <Route path="compare" element={<ComparePage />} />
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>
