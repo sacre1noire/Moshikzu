@@ -4,6 +4,9 @@ import type { Connection, ConnectionCreate } from './model'
 
 // Функции повторяют эндпоинты backend. В лабе 5 внутри будет fetch вместо fakeRequest.
 
+// Счётчик растёт и после удаления подключения, чтобы его данные не достались новому.
+let nextConnectionId = Math.max(0, ...connections.map((connection) => connection.id)) + 1
+
 // GET /connections — новые сверху, как в backend
 export function getConnections(): Promise<Connection[]> {
     return fakeRequest(() => [...connections].sort((a, b) => b.id - a.id))
@@ -25,7 +28,7 @@ export function createConnection(data: ConnectionCreate): Promise<Connection> {
     return fakeRequest(() => {
         // Пароль в демо-данных не храним: API его всё равно не возвращает
         const connection: Connection = {
-            id: Math.max(0, ...connections.map((item) => item.id)) + 1,
+            id: nextConnectionId,
             name: data.name,
             host: data.host,
             port: data.port,
@@ -34,6 +37,7 @@ export function createConnection(data: ConnectionCreate): Promise<Connection> {
             created_at: new Date().toISOString(),
         }
         connections.push(connection)
+        nextConnectionId += 1
         return connection
     })
 }
