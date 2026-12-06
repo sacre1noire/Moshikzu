@@ -21,6 +21,7 @@ SQL-запросов через ML-эмбеддинги и выявляет ан
 ## Экраны
 | Адрес | Экран |
 |---|---|
+| `/login`, `/register` | Вход и регистрация |
 | `/` | Список подключений (главная) |
 | `/connections/new` | Форма нового подключения к БД |
 | `/connections/:id` | Подключение, вкладка «Обзор»: сводка и история запусков анализа |
@@ -73,7 +74,9 @@ connections
 
 | Таблица | Назначение | Поля |
 |---|---|---|
-| `connections` | параметры подключения к анализируемой БД | `id` (PK), `name`, `host`, `port`, `database`, `username`, `password`, `created_at` |
+| `users` | аккаунты Moshikzu | `id` (PK), уникальный `email`, хеш пароля Argon2id и `created_at` |
+| `auth_sessions` | сессии входа | `id` (PK), `user_id` (FK → `users.id`), `refresh_token_hash`, `expires_at`, `revoked_at` |
+| `connections` | параметры подключения к анализируемой БД | `id` (PK), `owner_id` (FK → `users.id`), `name`, `host`, `port`, `database`, `username`, `password`, `created_at` |
 | `analysis_runs` | запуск анализа для подключения | `id` (PK), `connection_id` (FK → `connections.id`), `status` (`pending` / `running` / `done` / `failed`), `tables_count` (может быть пустым), `started_at`, `finished_at` (может быть пустым) |
 | `findings` | проблема, найденная при анализе | `id` (PK), `run_id` (FK → `analysis_runs.id`), `table_name`, `severity` (`low` / `medium` / `high`), `title`, `description` |
 | `query_log_entries` | SQL-запрос из журнала подключения | `id` (PK), `connection_id` (FK → `connections.id`), `query`, `is_anomaly`, `executed_at` |
@@ -85,6 +88,10 @@ connections
 
 Пароль подключения хранится в БД, но не возвращается ни в одном ответе API.
 Все даты хранятся с часовым поясом и отдаются API в UTC.
+
+Сервер устанавливает `connections.owner_id` по текущему пользователю при создании подключения.
+Старые подключения сохраняются при миграции с пустым `owner_id`. Они доступны через API после того,
+как администратор явно свяжет их с нужной учётной записью.
 
 ### Бизнес-правила запуска анализа
 Реализованы в `app/services/analysis_runs.py` и `app/services/findings.py`:
@@ -120,11 +127,14 @@ sudo -u postgres psql -c "CREATE DATABASE moshikzu OWNER moshikzu;"
 cd backend
 cp .env.example .env
 ```
-В `.env` указать свой пароль в `DATABASE_URL`:
+Укажите пароль PostgreSQL в `DATABASE_URL` и заполните `JWT_SECRET` случайным ключом.
+Если `.env` уже существует, дополните его, сохранив параметры подключения к БД.
 ```
 DATABASE_URL=postgresql+psycopg://moshikzu:your_password@localhost:5432/moshikzu
 ```
-Файл `.env` в git не попадает.
+Сгенерируйте значение для `JWT_SECRET` командой `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+`AUTH_COOKIE_SECURE=false` подходит для локального запуска по HTTP. При запуске через HTTPS используйте
+`AUTH_COOKIE_SECURE=true`. Файл `.env` исключён из Git.
 
 ### 3. Установить зависимости
 ```bash
@@ -158,6 +168,11 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 
 | Метод | Адрес | Действие |
 |---|---|---|
+| `POST` | `/auth/register` | зарегистрировать аккаунт |
+| `POST` | `/auth/login` | получить access JWT и refresh cookie |
+| `POST` | `/auth/refresh` | получить новый access JWT по действующей cookie |
+| `GET` | `/auth/me` | получить текущего пользователя по access JWT |
+| `POST` | `/auth/logout` | отозвать текущую сессию и удалить cookie |
 | `POST` / `GET` | `/connections` | создать подключение / список |
 | `GET` / `PATCH` / `DELETE` | `/connections/{connection_id}` | получить / изменить / удалить |
 | `POST` / `GET` | `/connections/{connection_id}/runs` | создать запуск анализа (без тела) / запуски подключения |
@@ -168,14 +183,24 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `GET` / `PATCH` / `DELETE` | `/query-logs/{entry_id}` | получить / изменить / удалить |
 | `GET` | `/health`, `/health/db` | проверка работы сервера и БД |
 
-Коды ответов:
+Коды ответов
 - `201` — запись создана, `204` — запись удалена;
-- `404` — запись (или родительская запись) не найдена;
+- `401` — отсутствует действительный токен или не прошла проверка учётных данных;
+- `404` — запись или её родитель отсутствует либо принадлежит другому пользователю;
 - `409` — действие нарушает бизнес-правило (например, недопустимая смена статуса запуска);
 - `422` — некорректные данные (с описанием, какое поле и что не так);
 - `503` — база данных недоступна.
 
 `PATCH` меняет только переданные поля. Списки отдаются от новых записей к старым.
+
+Для `/auth/me` и всех маршрутов подключений, запусков, находок и журнала передавайте
+`Authorization: Bearer <access_token>`. В Swagger можно вызвать `/auth/login`, скопировать `access_token`
+и вставить его в поле **Authorize**. При выходе токены текущей сессии теряют силу.
+
+По умолчанию access JWT действует 15 минут, а refresh-сессия 7 дней. Сроки задаются переменными
+`AUTH_ACCESS_TTL_SECONDS` и `AUTH_REFRESH_TTL_SECONDS`. Браузер получает refresh-токен в `HttpOnly`
+cookie, а PostgreSQL хранит его хеш. React держит access-токен в памяти и восстанавливает сессию
+через `/auth/refresh` после перезагрузки страницы.
 
 ## Запуск frontend
 
@@ -185,6 +210,22 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 4. Открыть в браузере адрес, который выведет терминал (`http://localhost:5173`).
 
 Проверки: `npm run lint` — линтер (oxlint), `npm run build` — проверка типов TypeScript и сборка.
+
+Для входа и регистрации запустите backend. Vite проксирует запросы `/api` на `http://127.0.0.1:8000`.
+Адрес backend можно переопределить переменной `MOSHIKZU_API_TARGET` при запуске Vite.
+
+## Проверки лабораторной №4
+
+Интеграционные тесты используют отдельную PostgreSQL. Укажите URL тестовой базы и запустите из `backend`:
+
+```bash
+export TEST_DATABASE_URL='postgresql+psycopg://moshikzu:your_password@localhost:5432/moshikzu_test'
+DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/alembic upgrade head
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+Тесты проверяют регистрацию, вход, срок действия токенов, отзыв сессии при выходе и отказ при
+доступе второго пользователя к подключениям и вложенным записям первого.
 
 ## Структура frontend
 
@@ -232,7 +273,8 @@ frontend/src/
 
 ## Данные на frontend (демо-режим)
 
-Frontend пока не обращается к backend — подключение будет в лабе 5. Вместо этого:
+В лабе 4 frontend обращается к реальному API для регистрации, входа и управления сессией.
+Экраны анализатора используют демо-данные. Их подключение к API относится к лабе 5.
 - `entities/*/api.ts` — функции, которые повторяют эндпоинты API: `getConnections` ↔ `GET /connections`,
   `getRuns(id)` ↔ `GET /connections/{id}/runs`, `getFindings(id)` ↔ `GET /runs/{id}/findings` и т.д.
   Типы в `model.ts` совпадают со схемами backend, имена полей в `snake_case`, как в JSON.
@@ -285,7 +327,10 @@ Frontend пока не обращается к backend — подключени�
 
 ## Скриншоты
 
-Актуальные скриншоты — в `docs/lab_3/`, скриншоты лабы 1 сохранены в `docs/lab_1/`.
+Лабораторная №4 — [вход](docs/lab_4/01-login.png), [регистрация](docs/lab_4/02-registration.png)
+и [интерфейс после входа](docs/lab_4/03-signed-in.png).
+
+Скриншоты предыдущих этапов сохранены в `docs/lab_1/` и `docs/lab_3/`. Ниже перечислены файлы из `docs/lab_3/`.
 
 | Файл | Что показано |
 |---|---|

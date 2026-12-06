@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import CreateConnectionForm from '../../features/create-connection/CreateConnectionForm'
 import Page from '../../shared/ui/Page'
 
-// Страница «Новое подключение». Сама форма — в features/create-connection,
-// а страница только решает, куда перейти после сохранения
 function ConnectionFormPage() {
     const navigate = useNavigate()
 

@@ -1,11 +1,10 @@
 import type { Finding, Severity } from '../../entities/finding/model'
 
-// 'all' — показывать находки любой важности
 export type SeverityFilter = Severity | 'all'
 
 export interface FindingsFilterValue {
     severity: SeverityFilter
-    search: string // ищем по имени таблицы и заголовку находки
+    search: string
 }
 
 export const EMPTY_FILTER: FindingsFilterValue = {
@@ -13,8 +12,6 @@ export const EMPTY_FILTER: FindingsFilterValue = {
     search: '',
 }
 
-// Оставляет только находки, подходящие под фильтр.
-// Регистр не важен: 'Orders' найдёт 'orders'
 export function filterFindings(findings: Finding[], filter: FindingsFilterValue): Finding[] {
     const search = filter.search.trim().toLowerCase()
 

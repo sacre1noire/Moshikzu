@@ -5,13 +5,11 @@ import classes from './animations.module.css'
 interface PageProps {
     title: ReactNode
     description?: ReactNode
-    actions?: ReactNode // кнопки справа от заголовка
+    actions?: ReactNode
     size?: ContainerProps['size']
     children: ReactNode
 }
 
-// Общая обёртка для всех страниц: отступы, ширина, заголовок и подзаголовок.
-// При переходе на страницу она плавно появляется (класс fadeIn)
 function Page({ title, description, actions, size = 'md', children }: PageProps) {
     return (
         <Container size={size} py="xl" className={classes.fadeIn}>

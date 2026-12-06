@@ -14,11 +14,9 @@ import StatCard from '../../shared/ui/StatCard'
 interface Overview {
     runs: AnalysisRun[]
     lastDoneRun: AnalysisRun | undefined
-    findings: Finding[] // находки последнего завершённого запуска
+    findings: Finding[]
 }
 
-// Два запроса подряд: сначала запуски, потом находки последнего завершённого.
-// async/await позволяет писать их по порядку, как обычный код.
 async function loadOverview(connectionId: number): Promise<Overview> {
     const runs = await getRuns(connectionId)
     const lastDoneRun = getLatestDoneRun(runs)
@@ -26,7 +24,6 @@ async function loadOverview(connectionId: number): Promise<Overview> {
     return { runs, lastDoneRun, findings }
 }
 
-// Вкладка «Обзор»: сводка и история запусков анализа
 function OverviewPage() {
     const connectionId = useNumberParam('connectionId')
     const load = useCallback(() => loadOverview(connectionId), [connectionId])
@@ -52,7 +49,6 @@ function OverviewPage() {
 
                     <Title order={4}>История запусков</Title>
 
-                    {/* ScrollContainer: на узком экране таблица прокручивается вбок, а не ломает вёрстку */}
                     <Table.ScrollContainer minWidth={560}>
                         <Table>
                             <Table.Thead>

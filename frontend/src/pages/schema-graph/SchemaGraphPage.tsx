@@ -9,11 +9,9 @@ import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
 import { buildSchemaGraph } from './buildSchemaGraph'
 
-// Вкладка «Граф схемы»: таблицы и связи между ними
 function SchemaGraphPage() {
     const connectionId = useNumberParam('connectionId')
     const navigate = useNavigate()
-    // Текущая тема Mantine ('light' или 'dark') — чтобы граф тоже стал тёмным
     const colorScheme = useComputedColorScheme('light')
 
     const load = useCallback(() => getTables(connectionId), [connectionId])
@@ -41,10 +39,8 @@ function SchemaGraphPage() {
                                 colorMode={colorScheme}
                                 fitView
                                 fitViewOptions={{ padding: 0.3, maxZoom: 2 }}
-                                // Граф только для просмотра: узлы не перетаскиваются и не соединяются вручную
                                 nodesDraggable={false}
                                 nodesConnectable={false}
-                                // node.id — это имя таблицы (см. buildSchemaGraph)
                                 onNodeClick={(_event, node) =>
                                     navigate(`/connections/${connectionId}/tables/${node.id}`)
                                 }

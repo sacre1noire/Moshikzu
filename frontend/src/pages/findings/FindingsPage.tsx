@@ -17,8 +17,6 @@ interface LatestFindings {
     findings: Finding[]
 }
 
-// Находки последнего завершённого запуска.
-// null — завершённых запусков нет; DataState покажет это как «пусто».
 async function loadLatestFindings(connectionId: number): Promise<LatestFindings | null> {
     const runs = await getRuns(connectionId)
     const run = getLatestDoneRun(runs)
@@ -29,13 +27,11 @@ async function loadLatestFindings(connectionId: number): Promise<LatestFindings 
     return { run, findings }
 }
 
-// Вкладка «Находки»
 function FindingsPage() {
     const connectionId = useNumberParam('connectionId')
     const load = useCallback(() => loadLatestFindings(connectionId), [connectionId])
     const request = useRequest(load)
 
-    // Состояние фильтра хранится здесь, а FindingsFilter только показывает и меняет его
     const [filter, setFilter] = useState<FindingsFilterValue>(EMPTY_FILTER)
 
     return (
@@ -45,8 +41,6 @@ function FindingsPage() {
             emptyDescription="Находки появятся, когда анализ завершится"
         >
             {({ run, findings }) => {
-                // Список на экране не хранится в состоянии, а вычисляется при каждой отрисовке
-                // из двух вещей: загруженных находок и текущего фильтра
                 const visible = sortBySeverity(filterFindings(findings, filter))
 
                 return (
@@ -56,7 +50,6 @@ function FindingsPage() {
                             {run.finished_at && ` от ${formatDate(run.finished_at)}`}
                         </Text>
 
-                        {/* Анализ прошёл, но проблем нет — это тоже «пусто», но с другим смыслом */}
                         {findings.length === 0 ? (
                             <EmptyState title="Проблем не найдено" description="Схема выглядит хорошо" py="xl" />
                         ) : (

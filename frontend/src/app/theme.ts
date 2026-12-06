@@ -22,7 +22,6 @@ const theme = createTheme({
 
     fontFamily: 'Nunito, sans-serif',
 
-    // Если в системе включено «уменьшить движение», Mantine отключает свои анимации
     respectReducedMotion: true,
 })
 

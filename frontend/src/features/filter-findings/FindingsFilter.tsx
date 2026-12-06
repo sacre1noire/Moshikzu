@@ -15,17 +15,12 @@ interface FindingsFilterProps {
     onChange: (value: FindingsFilterValue) => void
 }
 
-// «Управляемый» компонент: сам ничего не хранит.
-// Текущее значение приходит в value, а при изменении он сообщает новое через onChange.
-// Состояние фильтра живёт на странице — она же по нему и фильтрует список.
 function FindingsFilter({ value, onChange }: FindingsFilterProps) {
     return (
         <Group align="flex-end">
             <SegmentedControl
                 data={SEVERITY_OPTIONS}
                 value={value.severity}
-                // { ...value, severity } — копия объекта, в которой заменено одно поле.
-                // Состояние в React не меняют напрямую, а заменяют новым объектом
                 onChange={(severity) => onChange({ ...value, severity })}
             />
 

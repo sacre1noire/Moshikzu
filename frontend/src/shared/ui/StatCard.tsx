@@ -6,7 +6,6 @@ interface StatCardProps {
     label: string
 }
 
-// Карточка с одним числом и подписью (сводка на странице подключения, сравнение)
 function StatCard({ value, label }: StatCardProps) {
     return (
         <Card withBorder>

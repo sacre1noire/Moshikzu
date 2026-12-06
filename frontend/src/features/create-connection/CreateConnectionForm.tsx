@@ -6,8 +6,6 @@ import type { Connection } from '../../entities/connection/model'
 import { getErrorMessage } from '../../shared/lib/getErrorMessage'
 import classes from '../../shared/ui/animations.module.css'
 
-// Значения полей формы. Порт — number | string: когда поле очищают,
-// NumberInput отдаёт пустую строку '', а не число
 interface FormValues {
     name: string
     host: string
@@ -18,18 +16,14 @@ interface FormValues {
 }
 
 interface CreateConnectionFormProps {
-    // Что делать после успешного создания — решает страница (например, перейти к подключению)
     onCreated: (connection: Connection) => void
 }
 
-// Правило «поле не пустое». Пробелы не считаются: '   ' — тоже пусто
 function required(message: string) {
     return (value: string) => (value.trim() ? null : message)
 }
 
-// Форма создания подключения. Поля и ограничения — как в ConnectionCreate на backend
 function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
-    // Ошибка отправки (сервер не ответил и т.п.) — отдельно от ошибок полей
     const [submitError, setSubmitError] = useState<string | null>(null)
 
     const form = useForm<FormValues>({
@@ -42,10 +36,8 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
             password: '',
         },
 
-        // Проверять поле, когда пользователь из него уходит, а не только при отправке
         validateInputOnBlur: true,
 
-        // Функция проверки возвращает текст ошибки или null, если всё хорошо
         validate: {
             name: required('Введите название подключения'),
             host: (value) => {
@@ -63,8 +55,6 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
         },
     })
 
-    // Вызывается, только если все поля прошли проверку.
-    // Функция async: пока она выполняется, form.submitting === true и кнопка показывает загрузку
     const handleSubmit = async (values: FormValues) => {
         setSubmitError(null)
 
@@ -75,7 +65,7 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                 port: Number(values.port),
                 database: values.database.trim(),
                 username: values.username.trim(),
-                password: values.password, // пароль не обрезаем: пробелы могут быть его частью
+                password: values.password,
             })
             onCreated(connection)
         } catch (error) {
@@ -94,7 +84,6 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                     {...form.getInputProps('name')}
                 />
 
-                {/* grow — поля делят строку поровну; на узком экране встают друг под другом */}
                 <Group grow align="flex-start">
                     <TextInput
                         label="Хост"

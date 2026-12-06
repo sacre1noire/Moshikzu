@@ -1,6 +1,5 @@
 import type { AnalysisRun } from './model'
 
-// Демо-данные вместо таблицы analysis_runs. В лабе 5 файл удалим.
 export const runs: AnalysisRun[] = [
     {
         id: 1,

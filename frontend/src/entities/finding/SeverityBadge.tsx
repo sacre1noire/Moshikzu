@@ -7,7 +7,6 @@ interface SeverityBadgeProps {
 
 function SeverityBadge({ severity }: SeverityBadgeProps) {
     return (
-        // flexShrink: 0 — в узкой строке бейдж не сжимается и текст не обрезается
         <Badge color={SEVERITY_COLORS[severity]} variant="light" style={{ flexShrink: 0 }}>
             {SEVERITY_LABELS[severity]}
         </Badge>

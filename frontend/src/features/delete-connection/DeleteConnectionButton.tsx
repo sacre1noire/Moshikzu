@@ -8,19 +8,16 @@ import { getErrorMessage } from '../../shared/lib/getErrorMessage'
 
 interface DeleteConnectionButtonProps {
     connection: Connection
-    // Что делать после удаления — решает страница (обновить список или уйти на главную)
     onDeleted: () => void
 }
 
-// Кнопка «Удалить» + окно подтверждения. Удаление необратимо, поэтому сначала спрашиваем.
 function DeleteConnectionButton({ connection, onDeleted }: DeleteConnectionButtonProps) {
-    // useDisclosure из Mantine — это useState(false) с готовыми функциями open и close
     const [opened, { open, close }] = useDisclosure(false)
     const [deleting, setDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     const handleOpen = () => {
-        setError(null) // старую ошибку при повторном открытии не показываем
+        setError(null)
         open()
     }
 
@@ -35,7 +32,6 @@ function DeleteConnectionButton({ connection, onDeleted }: DeleteConnectionButto
         } catch (err) {
             setError(getErrorMessage(err))
         } finally {
-            // finally выполняется и после успеха, и после ошибки
             setDeleting(false)
         }
     }
@@ -51,7 +47,6 @@ function DeleteConnectionButton({ connection, onDeleted }: DeleteConnectionButto
                 Удалить
             </Button>
 
-            {/* Modal открывается и закрывается с анимацией (встроена в Mantine) */}
             <Modal opened={opened} onClose={close} title="Удалить подключение?" centered>
                 <Stack>
                     <Text size="sm">

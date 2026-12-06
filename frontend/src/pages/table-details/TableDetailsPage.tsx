@@ -6,10 +6,8 @@ import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
 
-// Карточка таблицы: /connections/:connectionId/tables/:tableName
 function TableDetailsPage() {
     const connectionId = useNumberParam('connectionId')
-    // Имя таблицы — строка, поэтому берём его через обычный useParams
     const { tableName = '' } = useParams()
 
     const load = useCallback(() => getTable(connectionId, tableName), [connectionId, tableName])
@@ -78,7 +76,6 @@ function TableDetailsPage() {
                                     {table.foreign_keys.map((foreignKey) => (
                                         <List.Item key={foreignKey.column}>
                                             {foreignKey.column} →{' '}
-                                            {/* Ссылка на карточку таблицы, на которую указывает ключ */}
                                             <Anchor
                                                 component={Link}
                                                 to={`/connections/${connectionId}/tables/${foreignKey.references_table}`}

@@ -1,9 +1,6 @@
 import type { TableInfo } from './model'
 
-// Демо-данные: схема каждой подключённой базы. Ключ объекта — id подключения.
-// Record<number, TableInfo[]> — объект «число → список таблиц».
 export const tablesByConnection: Record<number, TableInfo[]> = {
-    // Интернет-магазин
     1: [
         {
             name: 'users',
@@ -51,7 +48,6 @@ export const tablesByConnection: Record<number, TableInfo[]> = {
         },
     ],
 
-    // Блог
     2: [
         {
             name: 'authors',

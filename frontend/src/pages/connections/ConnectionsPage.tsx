@@ -8,10 +8,7 @@ import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
 import Page from '../../shared/ui/Page'
 
-// Главная: список подключённых баз данных
 function ConnectionsPage() {
-    // getConnections объявлена в модуле api.ts и не меняется между отрисовками,
-    // поэтому её можно передать прямо, без useCallback
     const request = useRequest(getConnections)
 
     return (
@@ -42,7 +39,6 @@ function ConnectionsPage() {
                                 key={connection.id}
                                 connection={connection}
                                 actions={
-                                    // <>...</> — фрагмент: две кнопки без лишней обёртки
                                     <>
                                         <Button
                                             component={Link}
@@ -52,7 +48,6 @@ function ConnectionsPage() {
                                             Открыть
                                         </Button>
 
-                                        {/* После удаления заново загружаем список — удалённое пропадёт */}
                                         <DeleteConnectionButton
                                             connection={connection}
                                             onDeleted={request.reload}

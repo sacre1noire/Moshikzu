@@ -1,8 +1,6 @@
 import type { QueryLogEntry } from './model'
 
-// Демо-данные вместо таблицы query_log_entries. В лабе 5 файл удалим.
 export const queryLog: QueryLogEntry[] = [
-    // Интернет-магазин
     {
         id: 1,
         connection_id: 1,
@@ -39,7 +37,6 @@ export const queryLog: QueryLogEntry[] = [
         executed_at: '2026-11-14T15:42:00Z',
     },
 
-    // Блог
     {
         id: 6,
         connection_id: 2,

@@ -1,6 +1,9 @@
 import '@mantine/core/styles.css'
 import { MantineProvider } from '@mantine/core'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AuthProvider from '../features/auth/AuthProvider'
+import RequireAuth from '../features/auth/RequireAuth'
+import AuthPage from '../pages/auth/AuthPage'
 import ComparePage from '../pages/compare/ComparePage'
 import ConnectionPage from '../pages/connection/ConnectionPage'
 import ConnectionFormPage from '../pages/connection-form/ConnectionFormPage'
@@ -19,36 +22,35 @@ function App() {
     return (
         <MantineProvider theme={theme}>
             <BrowserRouter>
-                <Routes>
-                    <Route element={<Layout />}>
-                        <Route index element={<ConnectionsPage />} />
-                        {/* Точный адрес 'new' важнее параметра ':connectionId', поэтому конфликта нет */}
-                        <Route path="connections/new" element={<ConnectionFormPage />} />
+                <AuthProvider>
+                    <Routes>
+                        <Route element={<Layout />}>
+                            <Route path="login" element={<AuthPage key="login" mode="login" />} />
+                            <Route path="register" element={<AuthPage key="register" mode="register" />} />
+                            <Route element={<RequireAuth />}>
+                                <Route index element={<ConnectionsPage />} />
+                                <Route path="connections/new" element={<ConnectionFormPage />} />
 
-                        {/* Вложенные маршруты: ConnectionPage рисует заголовок и вкладки,
-                            а вкладка подставляется на место его <Outlet/> */}
-                        <Route path="connections/:connectionId" element={<ConnectionPage />}>
-                            <Route index element={<OverviewPage />} />
-                            <Route path="schema" element={<SchemaGraphPage />} />
-                            <Route path="findings" element={<FindingsPage />} />
-                            <Route path="query-log" element={<QueryLogPage />} />
-                            <Route path="tables/:tableName" element={<TableDetailsPage />} />
+                                <Route path="connections/:connectionId" element={<ConnectionPage />}>
+                                    <Route index element={<OverviewPage />} />
+                                    <Route path="schema" element={<SchemaGraphPage />} />
+                                    <Route path="findings" element={<FindingsPage />} />
+                                    <Route path="query-log" element={<QueryLogPage />} />
+                                    <Route path="tables/:tableName" element={<TableDetailsPage />} />
+                                </Route>
+
+                                <Route path="compare" element={<ComparePage />} />
+
+                                <Route path="schema-graph" element={<ConnectionRedirectPage tab="schema" />} />
+                                <Route path="findings" element={<ConnectionRedirectPage tab="findings" />} />
+                                <Route path="query-log" element={<ConnectionRedirectPage tab="query-log" />} />
+                                <Route path="table-details" element={<ConnectionRedirectPage tab="schema" />} />
+                                <Route path="connection" element={<Navigate to="/connections/new" replace />} />
+                            </Route>
+                            <Route path="*" element={<NotFoundPage />} />
                         </Route>
-
-                        <Route path="compare" element={<ComparePage />} />
-
-                        {/* Пункты меню и адреса из лабы 1: ведут на вкладку последнего открытого подключения */}
-                        <Route path="schema-graph" element={<ConnectionRedirectPage tab="schema" />} />
-                        <Route path="findings" element={<ConnectionRedirectPage tab="findings" />} />
-                        <Route path="query-log" element={<ConnectionRedirectPage tab="query-log" />} />
-                        {/* Карточку таблицы открывают из графа, поэтому старый адрес ведёт на граф */}
-                        <Route path="table-details" element={<ConnectionRedirectPage tab="schema" />} />
-                        {/* Старый адрес формы. Navigate просто перенаправляет на новый */}
-                        <Route path="connection" element={<Navigate to="/connections/new" replace />} />
-
-                        <Route path="*" element={<NotFoundPage />} />
-                    </Route>
-                </Routes>
+                    </Routes>
+                </AuthProvider>
             </BrowserRouter>
         </MantineProvider>
     )

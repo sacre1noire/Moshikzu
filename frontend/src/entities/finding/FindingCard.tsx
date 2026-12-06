@@ -7,14 +7,10 @@ import SeverityBadge from './SeverityBadge'
 
 interface FindingCardProps {
     finding: Finding
-    // Куда ведёт имя таблицы. Адрес передаёт страница: сущность не знает устройства маршрутов
     tableHref?: string
 }
 
-// Карточка находки. Описание скрыто, чтобы список был коротким и легко просматривался;
-// по кнопке «Подробнее» оно плавно раскрывается
 function FindingCard({ finding, tableHref }: FindingCardProps) {
-    // Своё состояние у каждой карточки: раскрыта одна — остальные не меняются
     const [opened, setOpened] = useState(false)
 
     return (
@@ -39,12 +35,9 @@ function FindingCard({ finding, tableHref }: FindingCardProps) {
                 <Button
                     variant="subtle"
                     size="compact-sm"
-                    // (value) => !value: берём предыдущее значение и переворачиваем его
                     onClick={() => setOpened((value) => !value)}
                     aria-expanded={opened}
                     rightSection={
-                        // Стрелка поворачивается на 180° — видно, что блок раскрыт.
-                        // transition делает поворот плавным
                         <IconChevronDown
                             size={16}
                             style={{
@@ -58,7 +51,6 @@ function FindingCard({ finding, tableHref }: FindingCardProps) {
                 </Button>
             </Group>
 
-            {/* Collapse плавно меняет высоту блока от 0 до полной и обратно */}
             <Collapse expanded={opened}>
                 <Text size="sm" pt="sm">
                     {finding.description}

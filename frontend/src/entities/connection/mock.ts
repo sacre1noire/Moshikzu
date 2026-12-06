@@ -1,6 +1,5 @@
 import type { Connection } from './model'
 
-// Демо-данные вместо таблицы connections. В лабе 5 файл удалим.
 export const connections: Connection[] = [
     {
         id: 1,

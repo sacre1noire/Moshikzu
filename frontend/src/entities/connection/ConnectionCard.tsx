@@ -5,8 +5,6 @@ import { getConnectionAddress, type Connection } from './model'
 
 interface ConnectionCardProps {
     connection: Connection
-    // Кнопки снизу карточки. Сущность не знает, какие действия с ней возможны:
-    // их передаёт страница (открыть, удалить и т.д.)
     actions?: ReactNode
 }
 

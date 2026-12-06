@@ -20,7 +20,6 @@ interface FindingsSectionProps {
     emptyText: string
 }
 
-// Один блок результата: заголовок + короткий список находок
 function FindingsSection({ title, color, findings, emptyText }: FindingsSectionProps) {
     return (
         <Card withBorder>
@@ -51,11 +50,7 @@ function FindingsSection({ title, color, findings, emptyText }: FindingsSectionP
     )
 }
 
-// Загружает находки двух запусков и показывает, что изменилось.
-// Рисуется только когда оба запуска выбраны (это проверяет ComparePage)
 function RunsComparison({ beforeRunId, afterRunId }: RunsComparisonProps) {
-    // Promise.all запускает оба запроса одновременно и ждёт, пока завершатся оба.
-    // Так быстрее, чем по очереди: запросы не зависят друг от друга
     const load = useCallback(
         () =>
             Promise.all([getFindings(beforeRunId), getFindings(afterRunId)]).then(([before, after]) =>

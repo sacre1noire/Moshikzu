@@ -8,20 +8,15 @@ import DataState from '../../shared/ui/DataState'
 import Page from '../../shared/ui/Page'
 import RunsComparison from './RunsComparison'
 
-// Вариант в выпадающем списке. Mantine Select работает со строками, поэтому id — строкой
 interface RunOption {
     value: string
     label: string
 }
 
-// Все завершённые запуски всех подключений.
-// Отдельного эндпоинта «все запуски» на backend нет, поэтому:
-// 1) получаем подключения; 2) для каждого — его запуски (одновременно, через Promise.all)
 async function loadRunOptions(): Promise<RunOption[]> {
     const connections = await getConnections()
     const runsByConnection = await Promise.all(connections.map((connection) => getRuns(connection.id)))
 
-    // flatMap: из «списка списков» запусков делаем один плоский список вариантов
     return connections.flatMap((connection, index) =>
         runsByConnection[index]
             .filter((run) => run.status === 'done')
@@ -32,13 +27,9 @@ async function loadRunOptions(): Promise<RunOption[]> {
     )
 }
 
-// Сценарий 6: сравнение результатов анализа между запусками
-// (одного подключения в разное время или разных подключений)
 function ComparePage() {
-    // loadRunOptions объявлена вне компонента и не меняется — useCallback не нужен
     const request = useRequest(loadRunOptions)
 
-    // Выбранные запуски. null — ещё не выбран
     const [beforeId, setBeforeId] = useState<string | null>(null)
     const [afterId, setAfterId] = useState<string | null>(null)
 
@@ -74,7 +65,6 @@ function ComparePage() {
                             />
                         </Group>
 
-                        {/* Подсказки вместо результата, пока выбор неполный */}
                         {beforeId === null || afterId === null ? (
                             <EmptyState
                                 title="Выберите два запуска"

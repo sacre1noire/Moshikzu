@@ -6,14 +6,11 @@ import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
 
-// Вкладка «Журнал запросов»
 function QueryLogPage() {
     const connectionId = useNumberParam('connectionId')
     const load = useCallback(() => getQueryLog(connectionId), [connectionId])
     const request = useRequest(load)
 
-    // Переключатель «только аномалии». Это одна строка логики и нужна только здесь,
-    // поэтому она живёт в странице, а не в отдельной папке features
     const [onlyAnomalies, setOnlyAnomalies] = useState(false)
 
     return (
