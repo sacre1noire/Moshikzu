@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from app.models.connection import Connection
 from app.models.query_log_entry import QueryLogEntry
 
 
@@ -19,8 +20,12 @@ def get_entries(db, connection_id):
     ).all()
 
 
-def get_entry(db, entry_id):
-    return db.get(QueryLogEntry, entry_id)
+def get_entry(db, entry_id, owner_id):
+    return db.scalar(
+        select(QueryLogEntry)
+        .join(QueryLogEntry.connection)
+        .where(QueryLogEntry.id == entry_id, Connection.owner_id == owner_id)
+    )
 
 
 def update_entry(db, entry, data):

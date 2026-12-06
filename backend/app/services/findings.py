@@ -1,6 +1,8 @@
 from sqlalchemy import select
 
 from app.core.errors import ConflictError
+from app.models.analysis_run import AnalysisRun
+from app.models.connection import Connection
 from app.models.finding import Finding
 
 # Находки появляются только во время анализа или после его успешного завершения
@@ -23,8 +25,13 @@ def get_findings(db, run_id):
     ).all()
 
 
-def get_finding(db, finding_id):
-    return db.get(Finding, finding_id)
+def get_finding(db, finding_id, owner_id):
+    return db.scalar(
+        select(Finding)
+        .join(Finding.run)
+        .join(AnalysisRun.connection)
+        .where(Finding.id == finding_id, Connection.owner_id == owner_id)
+    )
 
 
 def update_finding(db, finding, data):

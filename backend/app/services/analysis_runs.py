@@ -2,6 +2,7 @@ from sqlalchemy import func, select
 
 from app.core.errors import ConflictError
 from app.models.analysis_run import AnalysisRun
+from app.models.connection import Connection
 
 FINISHED_STATUSES = {"done", "failed"}
 
@@ -30,8 +31,12 @@ def get_runs(db, connection_id):
     ).all()
 
 
-def get_run(db, run_id):
-    return db.get(AnalysisRun, run_id)
+def get_run(db, run_id, owner_id):
+    return db.scalar(
+        select(AnalysisRun)
+        .join(AnalysisRun.connection)
+        .where(AnalysisRun.id == run_id, Connection.owner_id == owner_id)
+    )
 
 
 def update_run(db, run, data):
