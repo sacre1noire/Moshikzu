@@ -2,11 +2,12 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.routes import analysis_runs, connections, findings, query_logs
+from app.api.routes import analysis_runs, auth, connections, findings, query_logs
 from app.core.errors import ConflictError
 from app.db.session import get_db
 
 app = FastAPI()
+app.include_router(auth.router)
 app.include_router(connections.router)
 app.include_router(analysis_runs.router)
 app.include_router(findings.router)
