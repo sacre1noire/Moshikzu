@@ -1,0 +1,18 @@
+# Подключается после compose.ml.yaml. Для запуска на CPU не нужен NVIDIA Toolkit.
+x-model: &model
+  OLLAMA_MODEL: ${LIGHT_MODEL:-all-minilm:22m}
+
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices: !reset []
+
+  ollama-init:
+    environment: *model
+
+  ml-worker:
+    environment:
+      <<: *model
+      ML_NOVELTY_THRESHOLD: ${LIGHT_THRESHOLD:-0.16}

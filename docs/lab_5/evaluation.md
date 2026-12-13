@@ -1,17 +1,17 @@
 # Оценка детекторов SQL
 
-Эксперимент отвечает на два вопроса. Отличает ли Qwen обычные вариации запросов от
+Эксперимент отвечает на два вопроса. Отличает ли модель обычные вариации запросов от
 нетипичных операций? Какие всплески знакомых запросов добавляет статистический детектор?
 Протокол `shop-synthetic-v1` использует [размеченные шаблоны магазина](../../backend/app/evaluation/templates.txt).
 Разметка задана вручную для учебной нагрузки. Нетипичность означает отклонение от
 заданного сценария работы магазина. Например, поиск одного заказа считается обычным,
 а группировка всех заказов по статусу — нетипичной.
 
-## Запуск на основном ПК
+## Запуск оценки
 
-Запустите [вариант Compose с ML](../../README.md#локальная-ollama-на-nvidia-gpu)
-и дождитесь завершения `ollama-init` и запуска `ml-worker`. Выполняйте команды из корня
-проекта. При подключённой демо-БД добавьте `-f compose.demo.yaml` перед `-f compose.ml.yaml`.
+[Выберите режим CPU или NVIDIA](deployment.md#2-выбор-режима) и запустите проект.
+Дождитесь завершения `ollama-init` и запуска `ml-worker`. Выполняйте команды из корня
+проекта с тем же `COMPOSE_FILE`. При сравнении моделей сохраняйте отчёты под разными именами.
 Сценарий обращается к локальной Ollama, не выполняет SQL и не меняет служебную БД.
 Сбор статистики можно оставить выключенным.
 
@@ -19,7 +19,7 @@
 
 ```bash
 mkdir -p evaluation-results
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.evaluation --validation-only > evaluation-results/validation.json
+docker compose exec -T ml-worker python -m app.evaluation --validation-only > evaluation-results/validation.json
 ```
 
 Для сравнения моделей можно добавить `--model <тег>` после `--validation-only`.
@@ -32,13 +32,13 @@ docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m ap
 
 ```bash
 git rev-parse HEAD > evaluation-results/revision.txt
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.evaluation > evaluation-results/report.json
+docker compose exec -T ml-worker python -m app.evaluation > evaluation-results/report.json
 python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps(r["test"]["metrics"], indent=2))' evaluation-results/report.json
 ```
 
 Используйте отчёт только после успешного завершения команды. При ошибке перенаправление
 может оставить пустой файл. Скрипт не меняет `.env`. После принятия решения значение
-`selected_threshold` можно записать в `ML_NOVELTY_THRESHOLD` и пересоздать `ml-worker`.
+`selected_threshold` можно записать в `LIGHT_THRESHOLD` для CPU или `ML_NOVELTY_THRESHOLD` для NVIDIA и пересоздать `ml-worker`.
 Ранее обработанные окна сохранят исходный порог.
 
 ## Данные и разделение
@@ -87,6 +87,6 @@ python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps(r[
 - Average Precision учитывает ранжирование по всем уникальным оценкам. Записи без оценки не попадают в выдачу, но учитываются в общем числе аномалий. Precision@5 показывает долю аномалий среди пяти первых результатов с усреднением при равных оценках. Неопределённые метрики имеют значение `null`.
 - `by_label` показывает срабатывания по типу нагрузки. В `cases` доступны SQL, истинная метка, оценки и решения для анализа ошибок.
 
-Если Qwen часто ошибается, сначала разберите примеры FP и FN на validation и проверьте
+Если модель часто ошибается, сначала разберите примеры FP и FN на validation и проверьте
 разметку. После использования контрольных ошибок для изменения модели понадобится новая
 независимая контрольная выборка. Для решения о дообучении нужны также примеры реальной нагрузки.

@@ -1,58 +1,59 @@
-# Развёртывание Moshikzu на Ubuntu с RTX 5080
+# Развёртывание Moshikzu
 
-Инструкция рассчитана на локальную демонстрацию с демо-магазином и Qwen3-Embedding.
-Целевая машина — Ryzen 7 9800X3D, RTX 5080 и 32 ГБ ОЗУ. Для работы без GPU достаточно
-[базового Compose](../../README.md#запуск-через-docker-compose) и при необходимости
-[демо-БД](../../README.md#демонстрационная-postgresql).
+## Системные требования
 
-## 1. Перенос проекта
+Нужны Docker с поддержкой Linux-контейнеров, актуальный плагин Docker Compose v2,
+браузер и свободный локальный порт 8080. Для первого запуска нужен доступ к реестрам
+образов и пакетов. Команды рассчитаны на Bash или Zsh в Linux, macOS или WSL2.
+Для создания настроек нужен Python 3, для проверки API — curl.
+PostgreSQL, Node.js и зависимости приложения устанавливаются в контейнеры.
 
-Сначала сохраните последний шаг в Git. На исходном ПК запишите результат
-`git rev-parse HEAD`. Перенесите именно эту ревизию. Локальные коммиты могут
-отсутствовать в удалённом репозитории. Для переноса без публикации можно создать
-Git bundle за пределами проекта.
+| Режим с демонстрационной БД | Ориентир по ресурсам | Возможности |
+|---|---|---|
+| Базовый | 2 ядра, 4 ГБ ОЗУ, 6 ГБ диска | Граф, анализ схемы, история, статистика SQL |
+| CPU с MiniLM | 4 ядра, 8 ГБ ОЗУ, 15 ГБ диска | Дополнительно оценка новизны SQL без видеокарты |
+| NVIDIA с Qwen | 4 ядра, 16 ГБ ОЗУ, 25 ГБ диска, 12 ГБ видеопамяти | Оценка новизны с увеличенным контекстом |
 
-```bash
-git status --short --branch
-git rev-parse HEAD
-git bundle create ../Moshikzu.bundle main
-```
+Это рекомендации для демонстрации. Минимальную конфигурацию не измеряли.
+Место расходуют также кеш сборки, данные PostgreSQL и дополнительные модели.
+В режиме CPU загружается тот же образ Ollama, а сами веса занимают 45 МБ
+вместо 8 ГБ у Qwen. Для коротких запросов из демо-магазина достаточно MiniLM.
 
-На Ubuntu скопируйте bundle и из каталога с ним выполните команды для новой рабочей копии.
+## 1. Подготовка
 
-```bash
-git clone -b main ./Moshikzu.bundle Moshikzu
-cd Moshikzu
-git rev-parse HEAD
-```
-
-Сверьте хеши. Дальнейшие команды выполняются из корня проекта. Bundle содержит
-историю Git. Локальные файлы окружения и данные Docker в него не входят.
-Если нужны старые подключения, перенесите резервную копию служебной БД и исходный
-ключ шифрования отдельно. Ниже описана установка с пустыми томами.
-
-## 2. Подготовка Ubuntu
-
-Понадобятся Git, Python 3 для создания файла настроек, curl, драйвер NVIDIA,
-[Docker Engine с плагином Compose](https://docs.docker.com/engine/install/ubuntu/)
-и [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-Python для backend, Node.js, PostgreSQL и Ollama поставляются в контейнерах.
-Команды предполагают обычный Docker Engine с доступом из текущей учётной записи.
+Откройте корень проекта, где находятся `compose.yaml` и `.env.example`.
+Проверьте доступ к Docker.
 
 ```bash
-nvidia-smi
 docker version
 docker compose version
-nvidia-ctk --version
 ```
 
-В списке GPU должна быть RTX 5080. Если после установки Toolkit Docker ещё не настроен
-для NVIDIA, выполните команды из [инструкции NVIDIA](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html#configuring-docker).
-Перезапуск Docker затронет запущенные контейнеры.
+## 2. Выбор режима
+
+Выполните **одну** строку для нужного режима и повторяйте её в каждом новом терминале.
+Порядок файлов важен. Если используете свою PostgreSQL, можно убрать `compose.demo.yaml`
+из списка. Для лабораторной работы оставьте демо-магазин.
+
+**Лёгкий режим на CPU** подходит для демонстрации без NVIDIA. Последний файл
+отменяет запрос GPU и задаёт MiniLM. Плагин Compose должен поддерживать тег `!reset`.
+При ошибке разбора обновите плагин. Проверено с Compose 2.40.3.
 
 ```bash
-sudo nvidia-ctk runtime configure --runtime=docker
-sudo systemctl restart docker
+export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml:compose.light.yaml
+```
+
+**Базовый режим** работает без Ollama и весов.
+
+```bash
+export COMPOSE_FILE=compose.yaml:compose.demo.yaml
+```
+
+**Режим NVIDIA** требует драйвер и [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+с настроенным доступом Docker к GPU. Проверьте устройство командой `nvidia-smi`.
+
+```bash
+export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml
 ```
 
 ## 3. Настройки первого запуска
@@ -89,28 +90,25 @@ PY
 | `AUTH_COOKIE_SECURE` | false | Локальный HTTP |
 | `QUERY_INTERVAL_SECONDS` | 60 | Пауза между опросами SQL, минимум 5 секунд |
 | `TABLE_CHANGES_PER_MINUTE` | 1000 | Порог изменений строк между снимками схемы |
-| `OLLAMA_MODEL` | `qwen3-embedding:8b-q8_0` | Модель для оценки новизны |
-| `ML_NOVELTY_THRESHOLD` | 0.19 | Порог для `qwen3-embedding:8b-q8_0` по результатам [калибровки](evaluation.md) на `shop-synthetic-v1` |
+| `OLLAMA_MODEL` | `qwen3-embedding:8b-q8_0` | Модель в режиме NVIDIA |
+| `ML_NOVELTY_THRESHOLD` | 0.19 | Порог Qwen |
+| `LIGHT_MODEL` | `all-minilm:22m` | Модель в режиме CPU |
+| `LIGHT_THRESHOLD` | 0.16 | Порог MiniLM |
 
 ## 4. Запуск сервисов
 
-В Ubuntu переменная `COMPOSE_FILE` позволяет указать все три файла для текущего терминала.
-Повторяйте строку `export` в новых терминалах. В командах с явными флагами `-f` перечисляйте
-все три файла. Проверка `config --quiet` не печатает итоговый YAML с паролями.
-
 ```bash
-export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps -a
-docker compose logs --tail=80 migrate ollama-init
-curl -fsS http://127.0.0.1:8080/api/health/db
-docker compose exec -T ollama ollama list
+curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/api/health/db
 ```
 
-При первом старте нужны интернет и место под образы, тома и [8 ГБ весов модели](https://ollama.com/library/qwen3-embedding:8b-q8_0).
-Команда `up` может ожидать загрузки модели. За прогрессом можно следить из второго терминала
-через `docker compose logs -f ollama-init` после задания `COMPOSE_FILE`.
+При первом запуске с моделью дождитесь завершения `ollama-init`.
+Для просмотра загрузки выполните `docker compose logs -f ollama-init` в другом
+терминале с тем же `COMPOSE_FILE`. Показать загруженные модели можно командой
+`docker compose exec -T ollama ollama list`. В базовом режиме сервисы
+`ollama`, `ollama-init` и `ml-worker` отсутствуют.
 
 | Компонент | Ожидаемое состояние |
 |---|---|
@@ -119,13 +117,13 @@ docker compose exec -T ollama ollama list
 | `web`, `worker`, `collector`, `ml-worker` | Запущены без циклических перезапусков |
 | `/api/health/db` | `{"status":"ok","database":"reachable"}` |
 
-Проверка API подтверждает доступ к служебной базе. Доступ к магазину и работу GPU
+Проверка API подтверждает доступ к служебной базе. Доступ к магазину и работу модели
 проверяйте отдельно. Откройте [интерфейс](http://127.0.0.1:8080/) или
 [Swagger](http://127.0.0.1:8080/api/docs). При изменении `WEB_PORT` замените порт в ссылках.
 Nginx обслуживает React и перенаправляет `/api/` в FastAPI. PostgreSQL и Ollama
 не публикуют свои порты на хосте.
 
-## 5. Подключение магазина и GPU
+## 5. Подключение магазина
 
 Зарегистрируйтесь, войдите и выберите «Новое подключение». Укажите название
 «Интернет-магазин», хост `demo-db`, порт `5432`, базу `shop`, пользователя
@@ -133,15 +131,43 @@ Nginx обслуживает React и перенаправляет `/api/` в Fa
 Сохраните и нажмите «Проверить подключение». Затем перейдите к
 [проверке MVP](acceptance.md).
 
-Сразу после обработки первого нового SQL или во время оценки модели выполните
+## Смена модели
+
+Чтобы перейти с Qwen на MiniLM, включите лёгкий режим. Для возврата к Qwen
+выберите строку NVIDIA из раздела 2 и повторите команду `up` ниже.
+Перед переключением остановите сбор в журнале SQL и дождитесь обработки текущих окон.
+Эти команды предназначены для стека, в котором уже включён ML. Для перехода
+из базового режима выберите нужный список файлов и выполните раздел 4 целиком.
 
 ```bash
-docker compose exec -T ollama ollama ps
-nvidia-smi
+export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml:compose.light.yaml
+docker compose up -d --force-recreate ollama ollama-init ml-worker
+docker compose exec -T ollama ollama list
 ```
 
+Для другой модели эмбеддингов Ollama укажите её точный тег в корневом `.env`.
+В режиме CPU измените `LIGHT_MODEL`, в режиме NVIDIA — `OLLAMA_MODEL`.
+Повторите команду `up` выше с выбранным списком файлов. Сборка образов для этого
+не нужна. Если модели нет в томе, `ollama-init` скачает её автоматически.
+Модель должна поддерживать `/api/embed`. Для проверки выполните
+
+```bash
+docker compose exec -T ml-worker python -m app.evaluation --validation-only
+docker compose exec -T ollama ollama ps
+```
+
+Сверьте поля `model`, `configured_threshold` и `selected_threshold` в JSON.
+Запишите выбранный порог в `LIGHT_THRESHOLD` или `ML_NOVELTY_THRESHOLD`
+для соответствующего режима и выполните `docker compose up -d --no-deps ml-worker`.
+[Методика калибровки](evaluation.md) описывает ограничения тестового набора.
+
+Включите сбор снова. Новая серия начнёт накапливать историю. Предыдущие окна
+сохраняют свои оценки и пороги. Векторы разных моделей разделены по digest.
+У MiniLM контекст 256 токенов. Если длинный запрос не помещается, окно получит
+статус `failed`. Выберите модель с большим контекстом и повторите обработку.
+
 В [выводе Ollama](https://docs.ollama.com/faq#how-can-i-tell-if-my-model-was-loaded-onto-the-gpu)
-поле `PROCESSOR` показывает распределение модели. Значение `100% GPU` означает полное
+поле `PROCESSOR` показывает распределение модели. Значение `100% CPU` ожидается для MiniLM в лёгком режиме, а `100% GPU` означает полное
 размещение на GPU. Пустой список возможен до первого запроса, после выгрузки
 из памяти или при попадании всех шаблонов в кеш.
 
@@ -158,10 +184,9 @@ nvidia-smi
 | Сбой загрузки весов | Проверьте свободное место и доступ к реестру, затем повторите `docker compose up -d` |
 | ML завершился ошибкой | После исправления причины выберите интервал и нажмите «Повторить ML-анализ» |
 
-Для остановки всех сервисов с сохранением данных используйте
+Для остановки всех сервисов с сохранением данных используйте тот же `COMPOSE_FILE`.
 
 ```bash
-export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml
 docker compose down
 ```
 

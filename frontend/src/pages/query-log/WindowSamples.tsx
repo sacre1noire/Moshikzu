@@ -55,9 +55,9 @@ interface Props {
 function WindowSamples({ connectionId, windowId, mlDone }: Props) {
     const load = useCallback(
         (signal: AbortSignal) => getSamples(connectionId, windowId, signal),
-        [connectionId, windowId, mlDone],
+        [connectionId, windowId],
     )
-    const request = useRequest(load)
+    const request = useRequest(load, mlDone ? 1 : 0)
     const [filter, setFilter] = useState('all')
     const [detailId, setDetailId] = useState<number | null>(null)
     const [search, setSearch] = useState('')

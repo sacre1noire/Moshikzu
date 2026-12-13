@@ -1,6 +1,6 @@
 # Moshikzu — анализ схемы PostgreSQL и нагрузки SQL
 
-**Лабораторная №5** · [Запуск на Ubuntu с RTX 5080](docs/lab_5/deployment.md) · [Проверка MVP и скриншоты](docs/lab_5/acceptance.md) · [Оценка ML](docs/lab_5/evaluation.md) · [Подготовка к дообучению](docs/lab_5/training.md)
+**Лабораторная №5** · [Системные требования и запуск](docs/lab_5/deployment.md) · [Проверка MVP и скриншоты](docs/lab_5/acceptance.md) · [Оценка ML](docs/lab_5/evaluation.md) · [Подготовка к дообучению](docs/lab_5/training.md)
 
 ## Назначение
 
@@ -8,11 +8,22 @@ Moshikzu показывает разработчику структуру Postgr
 Пользователь подключает базу, запускает сбор схемы и видит граф, историю таблиц,
 отсутствующие первичные ключи, внешние ключи без подходящего индекса и таблицы
 с высокой частотой изменений. По запросу приложение собирает статистику SQL.
-Статистический детектор отмечает рост частоты и задержки, локальная Qwen3-Embedding
+Статистический детектор отмечает рост частоты и задержки, локальная модель эмбеддингов
 оценивает новизну SQL. Для анализа схемы и статистики GPU не требуется.
 
-Код интеграции подготовлен. Сквозная проверка на целевом ПК, замеры точности,
-новые скриншоты и демонстрация MVP остаются этапом приёмки.
+## Выбор режима
+
+Для демонстрации без видеокарты используйте **MiniLM на CPU**. Нужны Docker Compose v2
+с поддержкой `!reset`, свободный порт 8080 и доступ к сети при первой установке.
+[Подготовьте `.env`](docs/lab_5/deployment.md#3-настройки-первого-запуска) и выполните
+из корня проекта в Bash или Zsh
+
+```bash
+export COMPOSE_FILE=compose.yaml:compose.demo.yaml:compose.ml.yaml:compose.light.yaml
+docker compose up -d --build
+```
+
+[Открыть приложение](http://127.0.0.1:8080/) · [Подключить магазин](docs/lab_5/deployment.md#5-подключение-магазина) · [Сменить модель](docs/lab_5/deployment.md#смена-модели) · [Результаты тестов](docs/lab_5/results.md)
 
 ## Архитектура
 
@@ -28,7 +39,7 @@ flowchart LR
     Collector["collector · статистика SQL"] <--> DB
     Collector -->|pg_stat_statements| Target
     ML["ml-worker · оценка новизны"] <--> DB
-    ML -->|Шаблоны SQL| Ollama["ollama · Qwen3-Embedding"]
+    ML -->|Шаблоны SQL| Ollama["ollama · эмбеддинги SQL"]
     Init["ollama-init"] -->|Подготовка весов| Ollama
 ```
 
@@ -45,9 +56,10 @@ flowchart LR
 | Режим | Файлы Docker Compose |
 |---|---|
 | Приложение с собственной целевой БД | [compose.yaml](compose.yaml) |
-| Демонстрация без GPU | Базовый файл и [compose.demo.yaml](compose.demo.yaml) |
-| Локальная модель с собственной целевой БД | Базовый файл и [compose.ml.yaml](compose.ml.yaml) |
-| Полная демонстрация на Ubuntu | Все три файла в порядке `compose.yaml`, `compose.demo.yaml`, `compose.ml.yaml` |
+| Демонстрация без модели | Базовый файл и [compose.demo.yaml](compose.demo.yaml) |
+| NVIDIA с собственной целевой БД | Базовый файл и [compose.ml.yaml](compose.ml.yaml) |
+| NVIDIA и Qwen с демо-БД | `compose.yaml`, `compose.demo.yaml`, `compose.ml.yaml` |
+| CPU и MiniLM с демо-БД | Те же три файла и [compose.light.yaml](compose.light.yaml) последним |
 
 ## Пользовательские сценарии
 1. Пользователь подключает базу данных (указывает параметры подключения).
@@ -83,7 +95,7 @@ flowchart LR
 ## Стек
 - Frontend — React + TypeScript, Vite, Mantine (+ Mantine Form), React Router, React Flow, oxlint
 - Backend — Python, FastAPI, psycopg, pglast
-- Анализ SQL — NumPy, HTTPX, Ollama и Qwen3-Embedding
+- Анализ SQL — NumPy, HTTPX, Ollama, MiniLM или Qwen3-Embedding
 - Развёртывание — Docker Compose, Nginx, опционально NVIDIA Container Toolkit
 - База данных — PostgreSQL + SQLAlchemy 2.0, миграции через Alembic
 - Конфигурация — pydantic-settings (`.env`)
@@ -244,7 +256,7 @@ OID таблицы или время сброса статистики базы,
 
 ## Запуск через Docker Compose
 
-Для локального запуска нужны Docker Engine и Docker Compose v2. Из корня репозитория
+Для базового запуска нужны Docker Engine и Docker Compose v2. Если в этом терминале уже выбран режим с моделью, сначала выполните `unset COMPOSE_FILE`. Из корня репозитория
 создайте `.env` рядом с `compose.yaml`. Для запуска отдельных сервисов без Docker
 ниже приведены инструкции с отдельным файлом `backend/.env`.
 
@@ -282,62 +294,22 @@ docker compose logs db migrate api worker collector web
 docker compose down
 ```
 
-## Локальная Ollama на NVIDIA GPU
+## Локальная оценка новизны SQL
 
-Файл `compose.ml.yaml` добавляет сервер Ollama и однократную подготовку модели.
-Обычный запуск через `docker compose up` работает без GPU и не скачивает веса.
-После миграций и подготовки модели запускается `ml-worker`. В этом режиме `collector`
-ставит новые непустые окна SQL в очередь, а API разрешает повторную обработку ошибок.
+В дополнение к базовому стеку `compose.ml.yaml` запускает Ollama, инициализатор
+модели и обработчик очереди `ml-worker`. Вариант `compose.light.yaml` подключается
+последним и снимает требование NVIDIA. Веса сохраняются в томе `ollama_data`.
+Порт Ollama доступен только внутри сети Docker. Облачные функции отключены.
 
-На Ubuntu установите драйвер NVIDIA для RTX 5080 и
-[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-Если Docker ещё не настроен для работы с NVIDIA, выполните команды из
-[инструкции Ollama](https://docs.ollama.com/docker). Перезапуск Docker затронет другие контейнеры.
+| Режим | Тег в корневом `.env` | Порог |
+|---|---|---|
+| CPU | `LIGHT_MODEL=all-minilm:22m` | `LIGHT_THRESHOLD=0.16` |
+| NVIDIA | `OLLAMA_MODEL=qwen3-embedding:8b-q8_0` | `ML_NOVELTY_THRESHOLD=0.19` |
 
-```bash
-sudo nvidia-ctk runtime configure --runtime=docker
-sudo systemctl restart docker
-```
-
-В корневом `.env` параметр `OLLAMA_MODEL` по умолчанию задаёт
-[Qwen3-Embedding 8B Q8_0](https://ollama.com/library/qwen3-embedding:8b-q8_0).
-Для первого запуска нужны интернет и свободное место под веса размером 8 ГБ и образ
-[ollama/ollama:0.40.22](https://hub.docker.com/r/ollama/ollama/tags).
-Compose [выделяет одну GPU](https://docs.docker.com/compose/how-tos/gpu-support/) серверу.
-Для ограничения расхода видеопамяти заданы контекст 8192 токена и один параллельный запрос.
-[Облачные функции Ollama отключены](https://docs.ollama.com/faq).
-Сервер доступен по адресу `http://ollama:11434` в отдельной сети `ml` без публикации порта на хосте.
-
-```bash
-docker compose -f compose.yaml -f compose.ml.yaml up -d --build
-docker compose -f compose.yaml -f compose.ml.yaml logs -f ollama-init
-docker compose -f compose.yaml -f compose.ml.yaml ps -a
-docker compose -f compose.yaml -f compose.ml.yaml exec ollama ollama list
-```
-
-Статус `healthy` у `ollama` означает готовность сервера. После проверки наличия модели
-и загрузки отсутствующих весов `ollama-init` должен завершиться с кодом 0.
-При ошибке загрузки восстановите доступ к реестру и повторите команду `up`.
-Веса сохраняются в томе `ollama_data`. При повторном запуске уже установленная модель
-используется без обновления. Загрузка в видеопамять происходит при первом запросе эмбеддингов.
-
-Для остановки проекта без демо-БД используйте
-
-```bash
-docker compose -f compose.yaml -f compose.ml.yaml down
-```
-
-Для запуска вместе с демонстрационной БД сначала заполните параметры демо из раздела ниже.
-
-```bash
-docker compose -f compose.yaml -f compose.demo.yaml -f compose.ml.yaml up -d --build
-```
-
-После работы остановите проект с тем же набором файлов.
-
-```bash
-docker compose -f compose.yaml -f compose.demo.yaml -f compose.ml.yaml down
-```
+Для смены модели достаточно изменить тег в своей строке настроек и
+[перезапустить сервисы ML](docs/lab_5/deployment.md#смена-модели).
+Для другой модели подберите порог на validation. У MiniLM контекст 256 токенов,
+поэтому для длинных шаблонов SQL может потребоваться другая модель.
 
 ## Демонстрационная PostgreSQL
 
@@ -345,7 +317,8 @@ docker compose -f compose.yaml -f compose.demo.yaml -f compose.ml.yaml down
 `shop` и расширением `pg_stat_statements`. Сервис доступен внутри сети Compose.
 Его данные хранятся в томе `demo_data`. При первой настройке сгенерируйте ещё два значения
 командой `openssl rand -hex 32` и задайте их в корневом `.env` как `DEMO_ADMIN_PASSWORD`
-и `DEMO_READER_PASSWORD`. Запускайте команды из корня проекта.
+и `DEMO_READER_PASSWORD`. Если уже запущен режим с моделью и магазином, пропустите
+следующий блок. Он запускает только приложение и демо-БД без ML.
 
 ```bash
 docker compose -f compose.yaml -f compose.demo.yaml up -d --build
@@ -475,7 +448,7 @@ docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo
 Запрос UPDATE из `burst.sql` может остаться в состоянии `cold_start`, поскольку
 в обычном сценарии таких обновлений нет.
 
-### Поиск нетипичных SQL с Qwen3-Embedding
+### Поиск нетипичных SQL
 
 В режиме `compose.ml.yaml` откройте мониторинг SQL и включите сбор. Нужны данные
 из нескольких окон одной серии. При запуске без Docker задайте `ML_ENABLED=true`
@@ -508,8 +481,8 @@ docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo
 3. При статусе `scored` обработчик находит ближайший по косинусному сходству
    шаблон и сохраняет его хеш в `nearest_template_hash`. Чем выше оценка
    `score = 1 − similarity` в диапазоне от 0 до 2, тем сильнее отличается запрос.
-   При достижении `ML_NOVELTY_THRESHOLD` выставляются `is_anomaly=true` и
-   `reason=novel_sql_template`. Порог по умолчанию 0,19 подобран на выборке validation
+   При достижении заданного порога выставляются `is_anomaly=true` и
+   `reason=novel_sql_template`. Порог 0,19 подобран на выборке validation
    протокола `shop-synthetic-v1` для `qwen3-embedding:8b-q8_0`. Для другой модели
    или нагрузки повторите [калибровку](docs/lab_5/evaluation.md).
    Оценка не является вероятностью. Частота и задержка остаются в `statistical_analysis`.
@@ -523,7 +496,7 @@ docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo
 `ml-worker` пометит окно как `failed`. Проверьте `ml_error` и логи сервисов.
 
 ```bash
-docker compose -f compose.yaml -f compose.ml.yaml logs --tail=100 ml-worker ollama-init ollama
+docker compose logs --tail=100 ml-worker ollama-init ollama
 ```
 
 Владелец подключения может поставить окно со статусом `failed` или `disabled` в очередь
@@ -533,8 +506,8 @@ docker compose -f compose.yaml -f compose.ml.yaml logs --tail=100 ml-worker olla
 
 ### Оценка точности ML
 
-[Протокол и команды для основного ПК](docs/lab_5/evaluation.md) описывают сравнение
-Qwen, статистики и их совместных сигналов на размеченных SQL. Команда
+[Протокол и команды оценки](docs/lab_5/evaluation.md) описывают сравнение
+модели, статистики и их совместных сигналов на размеченных SQL. Команда
 `python -m app.evaluation` работает внутри `ml-worker` и выводит JSON.
 Данные и результаты эксперимента отделены от пользовательских подключений.
 
@@ -890,8 +863,14 @@ frontend/src/
 
 ## Скриншоты
 
-Для лабораторной №5 подготовлен [список кадров для приёмки](docs/lab_5/acceptance.md#скриншоты).
-Актуальные снимки интерфейса нужно добавить после запуска приложения на основном ПК.
+Лабораторная №5 · [Результаты проверки](docs/lab_5/results.md) · [Сценарии приёмки](docs/lab_5/acceptance.md)
+
+| Сценарий | Скриншоты |
+|---|---|
+| Подключение PostgreSQL | [Список](docs/lab_5/screenshots/01-connections.png) · [Валидация](docs/lab_5/screenshots/02-validation.png) · [Обзор](docs/lab_5/screenshots/03-overview.png) |
+| Анализ схемы | [ER-граф](docs/lab_5/screenshots/04-graph.png) · [Находка](docs/lab_5/screenshots/05-findings.png) · [История](docs/lab_5/screenshots/06-history.png) · [Сравнение](docs/lab_5/screenshots/07-compare.png) |
+| Нагрузка SQL | [Всплеск запросов](docs/lab_5/screenshots/08-monitor.png) · [Оценка новизны](docs/lab_5/screenshots/09-analysis.png) |
+| Доступ и навигация | [Чужое подключение](docs/lab_5/screenshots/10-access.png) · [Мобильный экран](docs/lab_5/screenshots/11-mobile.png) |
 
 Лабораторная №4 — [вход](docs/lab_4/01-login.png), [регистрация](docs/lab_4/02-registration.png)
 и [интерфейс после входа](docs/lab_4/03-signed-in.png).

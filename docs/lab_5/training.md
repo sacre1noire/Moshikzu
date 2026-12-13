@@ -28,38 +28,37 @@ train|deliveries|novel|SELECT city, count(*) FROM delivery.addresses GROUP BY ci
 
 ## Обучение и выбор кандидата
 
-На основном ПК запустите проект с `compose.ml.yaml` и дождитесь готовности
-`ml-worker`. В командах ниже при необходимости добавьте `-f compose.demo.yaml`
-перед `-f compose.ml.yaml`. Выполняйте команды из корня проекта.
+Запустите проект в [режиме с моделью](deployment.md#2-выбор-режима) и дождитесь готовности
+`ml-worker`. Выполняйте команды из корня проекта с тем же `COMPOSE_FILE`.
 
 ```bash
 mkdir -p evaluation-results
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.training fit > evaluation-results/candidate.json
+docker compose exec -T ml-worker python -m app.training fit > evaluation-results/candidate.json
 ```
 
 Для своего набора замените команду обучения следующей. Файл полностью заменяет
 учебные примеры. Используйте отдельное имя результата для каждого эксперимента.
 
 ```bash
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.training fit --stdin < evaluation-results/train.txt > evaluation-results/custom.json
+docker compose exec -T ml-worker python -m app.training fit --stdin < evaluation-results/train.txt > evaluation-results/custom.json
 ```
 
 Команда `fit` поддерживает `--model <тег>` для уже установленной модели Ollama.
 Проверьте код завершения перед использованием файла. При ошибке перенаправление
 может оставить пустой файл.
 
-Qwen вычисляет эмбеддинги с фиксированными весами. Для каждого примера выбирается
+Модель вычисляет эмбеддинги с фиксированными весами. Для каждого примера выбирается
 ближайший эталон своего раздела по косинусному сходству. Признаки классификатора
 включают абсолютную разность координат векторов и косинусное расстояние.
 Логистическая регрессия обучается полным градиентным спуском с одинаковым
 суммарным весом классов, L2-регуляризацией 0,01 и шагом 0,25 за 1000 итераций.
 
-В JSON сохраняются коэффициенты, свободный член, тег и digest Qwen, версии алгоритмов,
+В JSON сохраняются коэффициенты, свободный член, тег и digest модели, версии алгоритмов,
 хеши наборов и два порога. Пороги подбираются независимо по validation при FPR
 не выше 5%. Сравните `validation.baseline` и `validation.classifier` по F1, Recall,
 Average Precision и ложным тревогам. По `validation.cases` можно найти ошибки по хешу
 шаблона из отчёта базовой оценки. Оценка классификатора и косинусное расстояние
-имеют разные шкалы. Порог классификатора нельзя переносить в `ML_NOVELTY_THRESHOLD`.
+имеют разные шкалы. Порог классификатора нельзя переносить в `ML_NOVELTY_THRESHOLD` или `LIGHT_THRESHOLD`.
 
 ## Контрольная оценка
 
@@ -67,7 +66,7 @@ Average Precision и ложным тревогам. По `validation.cases` мо
 же файл на вход команды. Для собственного набора подставьте имя выбранного кандидата.
 
 ```bash
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.training test < evaluation-results/candidate.json > evaluation-results/comparison.json
+docker compose exec -T ml-worker python -m app.training test < evaluation-results/candidate.json > evaluation-results/comparison.json
 ```
 
 Команда проверяет версию модели, нормализатор, алгоритм, размерность и хеш файла
@@ -82,7 +81,7 @@ docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m ap
 можно подготовить данные для контрастивного обучения адаптера LoRA.
 
 ```bash
-docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m app.training triplets > evaluation-results/triplets.jsonl
+docker compose exec -T ml-worker python -m app.training triplets > evaluation-results/triplets.jsonl
 ```
 
 Для собственной разметки добавьте `--stdin < evaluation-results/train.txt` перед

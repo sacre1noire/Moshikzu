@@ -77,7 +77,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         let disposed = false
-        void startSession().catch((error: unknown) => {
+        // В StrictMode первая проверочная подписка снимается до начала запроса.
+        void Promise.resolve().then(() => {
+            if (!disposed) return startSession()
+        }).catch((error: unknown) => {
             if (disposed) return
             const missing = error instanceof ApiError && error.status === 401
             clearSession(missing ? null : 'Не удалось восстановить сессию. Попробуйте войти снова.')
