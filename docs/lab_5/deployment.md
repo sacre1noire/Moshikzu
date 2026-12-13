@@ -90,7 +90,7 @@ PY
 | `QUERY_INTERVAL_SECONDS` | 60 | Пауза между опросами SQL, минимум 5 секунд |
 | `TABLE_CHANGES_PER_MINUTE` | 1000 | Порог изменений строк между снимками схемы |
 | `OLLAMA_MODEL` | `qwen3-embedding:8b-q8_0` | Модель для оценки новизны |
-| `ML_NOVELTY_THRESHOLD` | 0.25 | Предварительный порог до калибровки |
+| `ML_NOVELTY_THRESHOLD` | 0.19 | Порог для `qwen3-embedding:8b-q8_0` по результатам [калибровки](evaluation.md) на `shop-synthetic-v1` |
 
 ## 4. Запуск сервисов
 

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     ml_enabled: bool = False
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = Field(default="qwen3-embedding:8b-q8_0", min_length=1)
-    ml_novelty_threshold: float = Field(default=0.25, gt=0, le=2)
+    ml_novelty_threshold: float = Field(default=0.19, gt=0, le=2)
 
 
 settings = Settings()

@@ -509,7 +509,9 @@ docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo
    шаблон и сохраняет его хеш в `nearest_template_hash`. Чем выше оценка
    `score = 1 − similarity` в диапазоне от 0 до 2, тем сильнее отличается запрос.
    При достижении `ML_NOVELTY_THRESHOLD` выставляются `is_anomaly=true` и
-   `reason=novel_sql_template`. Начальный порог 0.25 требует калибровки.
+   `reason=novel_sql_template`. Порог по умолчанию 0,19 подобран на выборке validation
+   протокола `shop-synthetic-v1` для `qwen3-embedding:8b-q8_0`. Для другой модели
+   или нагрузки повторите [калибровку](docs/lab_5/evaluation.md).
    Оценка не является вероятностью. Частота и задержка остаются в `statistical_analysis`.
 
 **Состояние и повторный запуск**
