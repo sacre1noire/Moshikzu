@@ -7,6 +7,7 @@ export interface ColumnInfo {
 
 export interface ForeignKeyInfo {
     name: string
+    definition: string | null
     columns: string[]
     references_schema: string
     references_table: string
@@ -37,6 +38,12 @@ export interface SchemaSnapshot {
     run_id: number
     captured_at: string
     tables: TableInfo[]
+}
+
+export interface TableVersion {
+    run_id: number
+    captured_at: string
+    table: TableInfo | null
 }
 
 export interface TableDetails extends TableInfo {

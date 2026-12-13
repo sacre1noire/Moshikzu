@@ -1,5 +1,6 @@
 from psycopg.rows import dict_row
-from sqlalchemy import select
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.orm import Session
 
 from app.models.analysis_run import AnalysisRun
@@ -30,6 +31,7 @@ COLUMNS = """
 
 CONSTRAINTS = """
     SELECT c.conrelid AS table_id, c.contype::text AS kind, c.conname AS name,
+           CASE WHEN c.contype = 'f' THEN pg_get_constraintdef(c.oid) END AS definition,
            ARRAY(
                SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(num, pos)
                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.num
@@ -106,13 +108,33 @@ def save_snapshot(db: Session, run: AnalysisRun, tables: list[TableInfo]) -> Non
     run.tables_count = len(tables)
 
 
-def get_snapshot(db: Session, connection_id: int, owner_id: int, run_id: int | None) -> SchemaSnapshot | None:
-    query = (
+def _snapshots(connection_id: int, owner_id: int):
+    return (
         select(SchemaSnapshot)
         .join(AnalysisRun, AnalysisRun.id == SchemaSnapshot.run_id)
         .join(Connection, Connection.id == AnalysisRun.connection_id)
         .where(Connection.id == connection_id, Connection.owner_id == owner_id, AnalysisRun.status == "done")
     )
+
+
+def get_snapshot(db: Session, connection_id: int, owner_id: int, run_id: int | None) -> SchemaSnapshot | None:
+    query = _snapshots(connection_id, owner_id)
     if run_id is not None:
         query = query.where(AnalysisRun.id == run_id)
     return db.scalar(query.order_by(SchemaSnapshot.captured_at.desc(), SchemaSnapshot.run_id.desc()).limit(1))
+
+
+def get_table_history(db: Session, connection_id: int, owner_id: int, schema_name: str, name: str):
+    # Сохраняем в истории даже снимки без таблицы. В API передаём только выбранный объект.
+    table = func.jsonb_path_query_first(
+        SchemaSnapshot.tables,
+        cast('$[*] ? (@.schema_name == $schema && @.name == $name)', JSONPATH),
+        cast({"schema": schema_name, "name": name}, JSONB),
+        type_=JSONB,
+    )
+    query = (
+        _snapshots(connection_id, owner_id)
+        .with_only_columns(SchemaSnapshot.run_id, SchemaSnapshot.captured_at, table.label("table"))
+        .order_by(SchemaSnapshot.captured_at, SchemaSnapshot.run_id)
+    )
+    return db.execute(query).mappings().all()

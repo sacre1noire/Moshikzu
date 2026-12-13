@@ -6,6 +6,7 @@ import { tableHref } from '../../entities/table/model'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
+import TableHistory from './TableHistory'
 
 function TableDetailsPage() {
     const connectionId = useNumberParam('connectionId')
@@ -109,6 +110,7 @@ function TableDetailsPage() {
                                 })}
                             </List>
                         </Card>
+                        <TableHistory connectionId={connectionId} table={table} />
                     </Stack>
                 )}
             </DataState>

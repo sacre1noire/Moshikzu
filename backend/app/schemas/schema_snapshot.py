@@ -23,6 +23,7 @@ class IndexInfo(BaseModel):
 
 class ForeignKeyInfo(BaseModel):
     name: str
+    definition: str | None = None
     columns: list[str]
     references_schema: str
     references_table: str
@@ -54,3 +55,9 @@ class SnapshotRead(BaseModel):
     run_id: int
     captured_at: datetime
     tables: list[TableInfo]
+
+
+class TableVersion(BaseModel):
+    run_id: int
+    captured_at: datetime
+    table: TableInfo | None
