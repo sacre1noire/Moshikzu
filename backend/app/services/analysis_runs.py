@@ -1,4 +1,5 @@
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import ConflictError
 from app.models.analysis_run import AnalysisRun
@@ -15,10 +16,18 @@ ALLOWED_TRANSITIONS = {
 }
 
 
-def create_run(db, connection_id):
-    run = AnalysisRun(connection_id=connection_id, status="pending")
+def create_run(db, connection_id, *, automatic: bool = False):
+    run = AnalysisRun(connection_id=connection_id, status="pending", automatic=automatic)
     db.add(run)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        if error.orig.diag.constraint_name == "uq_active_analysis_per_connection":
+            raise ConflictError("Анализ уже в очереди или выполняется.") from None
+        if error.orig.sqlstate == "23503":
+            raise ConflictError("Подключение было удалено.") from None
+        raise
     db.refresh(run)
     return run
 
@@ -40,6 +49,8 @@ def get_run(db, run_id, owner_id):
 
 
 def update_run(db, run, data):
+    if run.automatic:
+        raise ConflictError("Статус автоматического запуска меняет фоновый обработчик.")
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
 
     if run.status in FINISHED_STATUSES:
@@ -63,5 +74,7 @@ def update_run(db, run, data):
 
 
 def delete_run(db, run):
+    if run.automatic and run.status not in FINISHED_STATUSES:
+        raise ConflictError("Дождитесь завершения анализа.")
     db.delete(run)
     db.commit()

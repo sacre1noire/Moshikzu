@@ -10,6 +10,8 @@ RUN_STATUSES_ACCEPTING_FINDINGS = {"running", "done"}
 
 
 def create_finding(db, run, data):
+    if run.automatic:
+        raise ConflictError("Находки автоматического запуска формирует обработчик.")
     if run.status not in RUN_STATUSES_ACCEPTING_FINDINGS:
         raise ConflictError(f"Cannot add findings to a {run.status} run")
     finding = Finding(run_id=run.id, **data.model_dump())
@@ -35,6 +37,8 @@ def get_finding(db, finding_id, owner_id):
 
 
 def update_finding(db, finding, data):
+    if finding.run.automatic:
+        raise ConflictError("Находки автоматического запуска доступны только для чтения.")
     for key, value in data.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(finding, key, value)
     db.commit()
@@ -43,5 +47,7 @@ def update_finding(db, finding, data):
 
 
 def delete_finding(db, finding):
+    if finding.run.automatic:
+        raise ConflictError("Находки автоматического запуска доступны только для чтения.")
     db.delete(finding)
     db.commit()

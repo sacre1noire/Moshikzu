@@ -12,9 +12,9 @@ router = APIRouter(tags=["runs"])
     response_model=AnalysisRunRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_run(connection_id: IdPath, user: CurrentUser, db: DbSession):
+def create_run(connection_id: IdPath, user: CurrentUser, db: DbSession, automatic: bool = False):
     get_connection_or_404(db, connection_id, user.id)
-    return service.create_run(db, connection_id)
+    return service.create_run(db, connection_id, automatic=automatic)
 
 
 @router.get(

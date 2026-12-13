@@ -19,6 +19,9 @@ class AnalysisRunRead(BaseModel):
     id: int
     connection_id: int
     status: RunStatus
+    automatic: bool
+    claimed_at: datetime | None
+    error_message: str | None
     tables_count: int | None
     started_at: datetime
     finished_at: datetime | None

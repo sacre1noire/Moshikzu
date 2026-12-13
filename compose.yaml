@@ -32,6 +32,14 @@ services:
       db:
         condition: service_healthy
 
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
     <<: *backend
     depends_on:

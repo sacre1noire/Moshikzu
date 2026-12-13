@@ -86,7 +86,7 @@ users
 | `users` | аккаунты Moshikzu | `id` (PK), уникальный `email`, хеш пароля Argon2id и `created_at` |
 | `auth_sessions` | сессии входа | `id` (PK), `user_id` (FK → `users.id`), `refresh_token_hash`, `expires_at`, `revoked_at` |
 | `connections` | параметры подключения к анализируемой БД | `id` (PK), `owner_id` (FK → `users.id`), `name`, `host`, `port`, `database`, `username`, `encrypted_password`, `created_at` |
-| `analysis_runs` | запуск анализа для подключения | `id` (PK), `connection_id` (FK → `connections.id`), `status` (`pending` / `running` / `done` / `failed`), `tables_count` (может быть пустым), `started_at`, `finished_at` (может быть пустым) |
+| `analysis_runs` | запуск анализа для подключения | `id` (PK), `connection_id` (FK → `connections.id`), `automatic`, `status`, `tables_count`, `started_at`, `claimed_at`, `finished_at`, `error_message` |
 | `findings` | проблема, найденная при анализе | `id` (PK), `run_id` (FK → `analysis_runs.id`), `table_name`, `severity` (`low` / `medium` / `high`), `title`, `description` |
 | `schema_snapshots` | снимок схемы запуска | `run_id` (PK и FK → `analysis_runs.id`), `captured_at`, `tables` (JSONB) |
 | `query_log_entries` | SQL-запрос из журнала подключения | `id` (PK), `connection_id` (FK → `connections.id`), `query`, `is_anomaly`, `executed_at` |
@@ -110,9 +110,28 @@ users
 - завершённый запуск (`done` / `failed`) изменить нельзя;
 - `finished_at` проставляется автоматически при переходе в `done` или `failed`;
 - `tables_count` указывается только при переходе в `done`;
-- находки можно добавлять только в запуск со статусом `running` или `done`.
+- вручную добавлять находки можно в ручной запуск со статусом `running` или `done`.
 
 Нарушение правила → ответ `409 Conflict` с описанием причины.
+
+### Фоновый сбор схемы
+
+Отправьте `POST /connections/{connection_id}/runs?automatic=true` без тела. Сервер вернёт
+запуск в статусе `pending`. Для одного подключения допускается один активный автоматический
+запуск. Повторный запрос во время ожидания или выполнения вернёт `409`.
+Без параметра `automatic` API сохраняет ручной режим лабораторной №2. Старые записи остаются
+в ручном режиме после обновления.
+
+Worker забирает задачу из PostgreSQL, выставляет `running` и записывает время получения в
+`claimed_at`. Снимок схемы, количество таблиц и статус `done` сохраняются одной транзакцией.
+Проверяйте состояние через `GET /runs/{run_id}`, снимок — через
+`GET /connections/{connection_id}/schema?run_id={run_id}`. При ошибке статус меняется
+на `failed`, а `error_message` содержит причину. Для повтора создайте новый запуск.
+
+Лимит выполнения составляет 120 секунд с момента получения задачи. После аварийной остановки
+worker помечает просроченные задачи как `failed` при следующем опросе очереди. Пока worker
+остановлен, новые задачи ожидают в `pending`. Статус и находки автоматических запусков
+защищены от ручного изменения. Удалять автоматический запуск можно после завершения.
 
 ## Обновление существующей служебной БД
 
@@ -150,7 +169,7 @@ docker compose ps -a
 ```
 
 Compose запускает служебную PostgreSQL в контейнере `db`. После её готовности `migrate`
-выполняет `alembic upgrade head` и завершается с кодом 0. Затем стартует FastAPI.
+выполняет `alembic upgrade head` и завершается с кодом 0. Затем стартуют FastAPI и `worker`.
 Когда проверка `/health/db` проходит, запускается Nginx с собранным frontend.
 На хосте доступен только порт `web` на loopback. Его можно изменить через `WEB_PORT`.
 
@@ -162,7 +181,7 @@ Compose запускает служебную PostgreSQL в контейнере
 Данные сохраняются в именованном томе `postgres_data` между запусками.
 
 ```bash
-docker compose logs db migrate api web
+docker compose logs db migrate api worker web
 docker compose down
 ```
 
@@ -220,6 +239,14 @@ fastapi dev app/main.py
 - [Swagger UI](http://127.0.0.1:8000/docs)
 - [Проверка подключения к PostgreSQL](http://127.0.0.1:8000/health/db)
 
+### 6. Запустить обработчик очереди
+
+В отдельном терминале из каталога `backend` с тем же файлом `.env` выполните
+
+```bash
+.venv/bin/python -m app.worker
+```
+
 ### Возможная проблема
 Если после обновления системы PostgreSQL пишет `collation version mismatch`, нужно обновить версию
 сортировки для указанной базы (пример для `template1`):
@@ -241,7 +268,7 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `GET` | `/connections/{connection_id}/schema` | снимок последнего успешного анализа со снимком или конкретного запуска по `run_id` |
 | `GET` | `/connections/{connection_id}/schema/table` | таблица по параметрам `schema_name` и `name`, опционально `run_id` |
 | `GET` / `PATCH` / `DELETE` | `/connections/{connection_id}` | получить / изменить / удалить |
-| `POST` / `GET` | `/connections/{connection_id}/runs` | создать запуск анализа (без тела) / запуски подключения |
+| `POST` / `GET` | `/connections/{connection_id}/runs` | создать запуск без тела (`?automatic=true` для worker) / запуски подключения |
 | `GET` / `PATCH` / `DELETE` | `/runs/{run_id}` | получить / изменить / удалить |
 | `POST` / `GET` | `/runs/{run_id}/findings` | создать находку / находки запуска |
 | `GET` / `PATCH` / `DELETE` | `/findings/{finding_id}` | получить / изменить / удалить |
