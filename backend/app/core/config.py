@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     auth_access_ttl_seconds: int = Field(default=900, gt=0)
     auth_refresh_ttl_seconds: int = Field(default=604800, gt=0)
     auth_cookie_secure: bool = True
+    query_interval_seconds: int = Field(default=60, ge=5)
 
 
 settings = Settings()

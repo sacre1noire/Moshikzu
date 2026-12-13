@@ -78,7 +78,10 @@ users
         ├── analysis_runs
         │     ├── findings
         │     └── schema_snapshots
-        └── query_log_entries
+        ├── query_log_entries
+        ├── query_monitors
+        └── query_windows
+              └── query_samples
 ```
 
 | Таблица | Назначение | Поля |
@@ -90,6 +93,9 @@ users
 | `findings` | проблема, найденная при анализе | `id` (PK), `run_id` (FK → `analysis_runs.id`), `schema_name`, `table_name`, `rule_code`, `affected_columns`, `severity`, `title`, `description` |
 | `schema_snapshots` | снимок схемы запуска | `run_id` (PK и FK → `analysis_runs.id`), `captured_at`, `tables` (JSONB) |
 | `query_log_entries` | SQL-запрос из журнала подключения | `id` (PK), `connection_id` (FK → `connections.id`), `query`, `is_anomaly`, `executed_at` |
+| `query_monitors` | состояние активного сбора | подключение, идентификатор серии, время опроса, счётчики и ошибка |
+| `query_windows` | интервалы наблюдения | подключение, серия, начало и конец, версия нормализации, число пропусков |
+| `query_samples` | статистика шаблона за интервал | ключ запроса, нормализованный SQL, SHA-256 шаблона, число вызовов и суммарное время |
 
 При удалении подключения PostgreSQL каскадно удаляет его запуски, находки и журнал запросов.
 При удалении запуска удаляются его находки и снимок схемы. При удалении пользователя БД удаляет его сессии
@@ -197,7 +203,7 @@ docker compose ps -a
 ```
 
 Compose запускает служебную PostgreSQL в контейнере `db`. После её готовности `migrate`
-выполняет `alembic upgrade head` и завершается с кодом 0. Затем стартуют FastAPI и `worker`.
+выполняет `alembic upgrade head` и завершается с кодом 0. Затем стартуют FastAPI, `worker` и `collector`.
 Когда проверка `/health/db` проходит, запускается Nginx с собранным frontend.
 На хосте доступен только порт `web` на loopback. Его можно изменить через `WEB_PORT`.
 
@@ -209,7 +215,7 @@ Compose запускает служебную PostgreSQL в контейнере
 Данные сохраняются в именованном томе `postgres_data` между запусками.
 
 ```bash
-docker compose logs db migrate api worker web
+docker compose logs db migrate api worker collector web
 docker compose down
 ```
 
@@ -263,6 +269,32 @@ docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo
 ```bash
 docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo_admin -d shop -v ON_ERROR_STOP=1 -c 'DROP INDEX IF EXISTS shop.demo_orders_customer_idx'
 ```
+
+### Сбор статистики SQL
+
+Включите сбор для сохранённого подключения запросом `POST /connections/{id}/query-stats`.
+В Swagger используйте **Authorize**. Дождитесь заполнения `sampled_at` в ответе
+`GET /connections/{id}/query-stats`, затем выполните сценарий нагрузки. Через один интервал
+запросите список окон и откройте нужное окно по его идентификатору. Для сравнения сценариев
+дождитесь отдельного окна для каждого из них. Значение `QUERY_INTERVAL_SECONDS` задаёт паузу
+после опроса в секундах (по умолчанию 60, минимум 5). Фактические границы видны в ответе API.
+
+Сервис `collector` использует выделенную роль с доступом к `pg_stat_statements`,
+`pg_stat_statements_info` и правами `pg_read_all_stats`. Он учитывает запросы верхнего
+уровня других ролей только в выбранной базе. Ошибки подключения, прав или расширения
+попадают в `error_message`. После ошибки, перезапуска целевой БД, сброса счётчиков или
+вытеснения записей первый успешный отсчёт задаёт новую базу для расчёта.
+
+Окно содержит разницы счётчиков вызовов и времени выполнения по базе, роли и `queryid`.
+Среднее время в миллисекундах равно суммарному времени за окно, делённому на число вызовов.
+Для нового шаблона учитываются вызовы с подтверждённым временем появления внутри окна
+по `stats_since`. Если этого поля нет, нужен второй отсчёт. Счётчик `skipped` показывает,
+сколько записей пропущено из-за неоднозначной разницы или неподдерживаемой формы запроса.
+Лексер PostgreSQL через pglast удаляет комментарии и заменяет литералы и параметры на `?`.
+Хранятся агрегаты по шаблонам. Время отдельного выполнения доступно только в ручном журнале.
+
+Остановка сбора сохраняет историю. После изменения адреса, базы, роли или пароля включите
+сбор повторно. Новая серия получит собственную исходную точку.
 
 ### Нагрузка для статистики SQL
 
@@ -347,6 +379,12 @@ fastapi dev app/main.py
 .venv/bin/python -m app.worker
 ```
 
+Для сбора статистики запустите в ещё одном терминале из `backend`
+
+```bash
+.venv/bin/python -m app.collector
+```
+
 ### Возможная проблема
 Если после обновления системы PostgreSQL пишет `collation version mismatch`, нужно обновить версию
 сортировки для указанной базы (пример для `template1`):
@@ -375,6 +413,9 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `GET` / `PATCH` / `DELETE` | `/findings/{finding_id}` | получить / изменить / удалить |
 | `POST` / `GET` | `/connections/{connection_id}/query-logs` | добавить запрос в журнал / журнал подключения |
 | `GET` / `PATCH` / `DELETE` | `/query-logs/{entry_id}` | получить / изменить / удалить |
+| `POST` / `GET` / `DELETE` | `/connections/{connection_id}/query-stats` | включить сбор / получить состояние / остановить |
+| `GET` | `/connections/{connection_id}/query-stats/windows` | последние интервалы от новых к старым, параметр `limit` от 1 до 500 |
+| `GET` | `/connections/{connection_id}/query-stats/windows/{window_id}` | шаблоны, вызовы, суммарное и среднее время за интервал |
 | `GET` | `/health`, `/health/db` | проверка работы сервера и БД |
 
 В карточке подключения нажмите «Проверить подключение». Сервер от имени указанной роли
