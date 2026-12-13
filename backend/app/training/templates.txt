@@ -1,0 +1,31 @@
+# split|family|label|sql
+train|stock|reference|SELECT available FROM warehouse.stock WHERE product_id = 10 AND depot_id = 2
+train|stock|normal|SELECT product_id, available FROM warehouse.stock WHERE depot_id = 7 AND product_id = 11
+train|stock|normal|SELECT s.available FROM warehouse.stock s WHERE s.product_id = 18 AND s.depot_id = 4
+train|stock|novel|SELECT depot_id, sum(available) FROM warehouse.stock GROUP BY depot_id
+train|stock|novel|SELECT available FROM warehouse.stock WHERE available < 5
+train|shipment|reference|SELECT tracking_code, carrier FROM logistics.shipments WHERE shipment_id = 55
+train|shipment|normal|SELECT carrier, tracking_code FROM logistics.shipments WHERE shipment_id = 6 LIMIT 1
+train|shipment|normal|SELECT tracking_code FROM logistics.shipments WHERE shipment_id = 1
+train|shipment|novel|SELECT carrier, count(*) FROM logistics.shipments GROUP BY carrier
+train|shipment|novel|SELECT tracking_code, carrier FROM logistics.shipments ORDER BY dispatched_at
+train|tickets|reference|SELECT id, subject FROM support.tickets WHERE account_id = 4 ORDER BY opened_at DESC LIMIT 10
+train|tickets|normal|SELECT id, subject, state FROM support.tickets WHERE account_id = 2 ORDER BY opened_at DESC LIMIT 15
+train|tickets|normal|SELECT id, subject FROM support.tickets WHERE account_id = 3 AND state = 'open' ORDER BY opened_at DESC LIMIT 5
+train|tickets|novel|SELECT account_id, max(opened_at) FROM support.tickets GROUP BY account_id
+train|tickets|novel|SELECT t.id, a.name FROM support.tickets t JOIN support.agents a ON a.id = t.agent_id WHERE t.state = 'open'
+train|invoice|reference|SELECT sum(amount) FROM billing.payments WHERE invoice_id = 12
+train|invoice|normal|SELECT coalesce(sum(amount), 0) FROM billing.payments WHERE invoice_id = 7
+train|invoice|normal|SELECT sum(p.amount) AS paid FROM billing.payments p WHERE p.invoice_id = 2
+train|invoice|novel|SELECT invoice_id, sum(amount) FROM billing.payments GROUP BY invoice_id HAVING sum(amount) > 500
+train|invoice|novel|SELECT amount, avg(amount) OVER (PARTITION BY currency) FROM billing.payments
+train|routes|reference|SELECT stop_name FROM logistics.stops WHERE route_id = 3 ORDER BY position
+train|routes|normal|SELECT position, stop_name FROM logistics.stops WHERE route_id = 4 ORDER BY position
+train|routes|normal|SELECT stop_name FROM logistics.stops WHERE route_id = 7 ORDER BY position DESC
+train|routes|novel|SELECT stop_name, count(DISTINCT route_id) FROM logistics.stops GROUP BY stop_name
+train|routes|novel|SELECT stop_name FROM logistics.stops WHERE stop_name LIKE 'North%'
+train|reservations|reference|SELECT r.starts_at, b.title FROM library.reservations r JOIN library.books b ON b.id = r.book_id WHERE r.reader_id = 6
+train|reservations|normal|SELECT b.title, r.starts_at FROM library.reservations r JOIN library.books b ON b.id = r.book_id WHERE r.reader_id = 7
+train|reservations|normal|SELECT r.starts_at, b.title FROM library.reservations r JOIN library.books b ON b.id = r.book_id WHERE r.reader_id = 2 ORDER BY r.starts_at
+train|reservations|novel|SELECT b.title, count(*) FROM library.reservations r JOIN library.books b ON b.id = r.book_id GROUP BY b.title
+train|reservations|novel|SELECT reader_id, book_id FROM library.reservations WHERE starts_at > now()

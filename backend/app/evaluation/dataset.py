@@ -22,15 +22,19 @@ class Template:
 
 
 def load_templates() -> list[Template]:
+    return parse_templates(SOURCE.read_text(encoding="utf-8"), {"validation", "test"})
+
+
+def parse_templates(text: str, splits: set[str]) -> list[Template]:
     rows = []
     hashes = set()
     groups = defaultdict(list)
-    for line in SOURCE.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if not line or line.startswith("#"):
             continue
         split, family, label, sql = line.split("|", 3)
         query = normalize_query(sql)
-        if not query or split not in {"validation", "test"} or label not in {"reference", "normal", "novel"}:
+        if not query or split not in splits or not family.strip() or label not in {"reference", "normal", "novel"}:
             raise ValueError(f"Некорректная запись в группе {family}")
         key = sha256(query.encode()).hexdigest()
         if key in hashes:
@@ -39,6 +43,8 @@ def load_templates() -> list[Template]:
         item = Template(split, family, label, query, key)
         groups[family].append(item)
         rows.append(item)
+    if {item.split for item in rows} != splits:
+        raise ValueError("Отсутствует обязательная часть набора SQL.")
     for family, group in groups.items():
         labels = [item.label for item in group]
         if len({item.split for item in group}) != 1 or labels.count("reference") != 1 or not {"novel", "normal"} <= set(labels):

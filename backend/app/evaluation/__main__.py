@@ -3,7 +3,6 @@
 import argparse
 import json
 from hashlib import sha256
-from itertools import batched
 from time import perf_counter
 
 import httpx
@@ -11,25 +10,14 @@ import numpy as np
 
 from app.core.config import settings
 from app.evaluation.dataset import SEED, SOURCE, Template, load_templates, workload
+from app.evaluation.features import encode_templates
 from app.evaluation.metrics import FPR_LIMIT, calibrate, evaluate
 from app.services import query_anomalies, sql_embeddings
 from app.services.query_stats import NORMALIZER_VERSION
 
 
 def collect_cases(client: httpx.Client, model: str, digest: str, items: list[Template]) -> list[dict]:
-    references = sorted(item.key for item in items if item.label == "reference")
-    if len(references) < sql_embeddings.MIN_REFERENCES:
-        raise ValueError("Недостаточно эталонных запросов.")
-    vectors = {}
-    for batch in batched(items, sql_embeddings.BATCH_SIZE):
-        encoded = sql_embeddings.embed(client, model, [item.query for item in batch])
-        if sql_embeddings.get_digest(client, model) != digest:
-            raise ValueError("Версия модели изменилась во время оценки.")
-        vectors.update(zip((item.key for item in batch), encoded, strict=True))
-    # Здесь нужен только непрерывный score. Порог выбирается после обработки validation.
-    results = sql_embeddings.score_templates(
-        list(vectors), references, vectors, model, digest, settings.ml_novelty_threshold,
-    )
+    references, _, results = encode_templates(client, model, digest, items)
     cases = []
     for item in items:
         result = results[item.key]

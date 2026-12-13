@@ -42,9 +42,9 @@ def evaluate(labels: list[bool], scores: list[float | None], threshold: float) -
     }
 
 
-def calibrate(labels: list[bool], scores: list[float]) -> float:
-    # Сетка соответствует диапазону косинусного расстояния и ограничениям Settings.
-    candidates = [evaluate(labels, scores, i / 100) for i in range(1, 201)]
+def calibrate(labels: list[bool], scores: list[float], *, max_score: int = 2) -> float:
+    # Косинусное расстояние ограничено двумя, выход классификатора — единицей.
+    candidates = [evaluate(labels, scores, i / 100) for i in range(1, max_score * 100 + 1)]
     allowed = [row for row in candidates if row["fpr"] <= FPR_LIMIT]
     if not allowed:
         raise ValueError("Нет порога с допустимой частотой ложных тревог на validation.")

@@ -25,7 +25,8 @@ docker compose -f compose.yaml -f compose.ml.yaml exec -T ml-worker python -m ap
 Для сравнения моделей можно добавить `--model <тег>` после `--validation-only`.
 Модель должна быть заранее загружена в ту же Ollama. Сохраняйте каждый запуск в отдельный
 файл. Сравнивайте `validation.metrics.structure.ml_calibrated` и `validation.metrics.all.combined`.
-До открытия test зафиксируйте модель, протокол и версию проекта. Полный запуск повторно
+Если планируете сравнить базовый детектор с [обучаемым классификатором](training.md),
+подготовьте кандидата на этом этапе. До открытия test зафиксируйте модель, протокол и версию проекта. Полный запуск повторно
 выбирает порог по validation до вычисления эмбеддингов test. Используйте тот же тег и
 сверьте `model_digest`, `source_sha256` и `selected_threshold` в двух отчётах.
 
