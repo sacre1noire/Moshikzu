@@ -232,6 +232,62 @@ docker compose logs db migrate api worker collector web
 docker compose down
 ```
 
+## Локальная Ollama на NVIDIA GPU
+
+Файл `compose.ml.yaml` добавляет сервер Ollama и однократную подготовку модели.
+Обычный запуск через `docker compose up` работает без GPU и не скачивает веса.
+На этом этапе контейнеры готовят модель для последующего анализа SQL.
+
+На Ubuntu установите драйвер NVIDIA для RTX 5080 и
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+Если Docker ещё не настроен для работы с NVIDIA, выполните команды из
+[инструкции Ollama](https://docs.ollama.com/docker). Перезапуск Docker затронет другие контейнеры.
+
+```bash
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+```
+
+В корневом `.env` параметр `OLLAMA_MODEL` по умолчанию задаёт
+[Qwen3-Embedding 8B Q8_0](https://ollama.com/library/qwen3-embedding:8b-q8_0).
+Для первого запуска нужны интернет и свободное место под веса размером 8 ГБ и образ
+[ollama/ollama:0.40.22](https://hub.docker.com/r/ollama/ollama/tags).
+Compose [выделяет одну GPU](https://docs.docker.com/compose/how-tos/gpu-support/) серверу.
+Для ограничения расхода видеопамяти заданы контекст 8192 токена и один параллельный запрос.
+[Облачные функции Ollama отключены](https://docs.ollama.com/faq).
+Сервер доступен по адресу `http://ollama:11434` в отдельной сети `ml` без публикации порта на хосте.
+
+```bash
+docker compose -f compose.yaml -f compose.ml.yaml up -d --build
+docker compose -f compose.yaml -f compose.ml.yaml logs -f ollama-init
+docker compose -f compose.yaml -f compose.ml.yaml ps -a
+docker compose -f compose.yaml -f compose.ml.yaml exec ollama ollama list
+```
+
+Статус `healthy` у `ollama` означает готовность сервера. После проверки наличия модели
+и загрузки отсутствующих весов `ollama-init` должен завершиться с кодом 0.
+При ошибке загрузки восстановите доступ к реестру и повторите команду `up`.
+Веса сохраняются в томе `ollama_data`. При повторном запуске уже установленная модель
+используется без обновления. Загрузка в видеопамять происходит при первом запросе эмбеддингов.
+
+Для остановки проекта без демо-БД используйте
+
+```bash
+docker compose -f compose.yaml -f compose.ml.yaml down
+```
+
+Для запуска вместе с демонстрационной БД сначала заполните параметры демо из раздела ниже.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml -f compose.ml.yaml up -d --build
+```
+
+После работы остановите проект с тем же набором файлов.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml -f compose.ml.yaml down
+```
+
 ## Демонстрационная PostgreSQL
 
 Файл `compose.demo.yaml` добавляет к основному проекту отдельную PostgreSQL 18 с базой
