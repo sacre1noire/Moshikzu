@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getAuthErrorMessage, register, type Credentials } from '../../features/auth/api'
 import { useAuth } from '../../features/auth/context'
+import { ApiError } from '../../shared/api/client'
 import Page from '../../shared/ui/Page'
 
 function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -19,6 +20,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             email: (email) => /^\S+@\S+\.\S+$/.test(email.trim()) ? null : 'Введите корректный email',
             password: (password) => {
                 if (!password) return 'Введите пароль'
+                if (Array.from(password).length > 128) return 'Максимум 128 символов'
                 if (isRegistration && Array.from(password).length < 15) return 'Минимум 15 символов'
                 return null
             },
@@ -38,6 +40,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 await signIn(credentials)
             }
         } catch (err) {
+            if (err instanceof ApiError && err.status === 422) form.setErrors(err.fields)
             setError(getAuthErrorMessage(err))
         }
     }

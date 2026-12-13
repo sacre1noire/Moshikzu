@@ -9,30 +9,29 @@ export interface RequestState<T> {
 }
 
 interface Result<T> {
-    request: () => Promise<T>
+    request: (signal: AbortSignal) => Promise<T>
     attempt: number
     data: T | null
     error: string | null
 }
 
-export function useRequest<T>(request: () => Promise<T>): RequestState<T> {
+export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>): RequestState<T> {
     const [attempt, setAttempt] = useState(0)
     const [result, setResult] = useState<Result<T> | null>(null)
 
     useEffect(() => {
-        let cancelled = false
+        const controller = new AbortController()
+        const { signal } = controller
 
-        request()
+        request(signal)
             .then((data) => {
-                if (!cancelled) setResult({ request, attempt, data, error: null })
+                if (!signal.aborted) setResult({ request, attempt, data, error: null })
             })
             .catch((err: unknown) => {
-                if (!cancelled) setResult({ request, attempt, data: null, error: getErrorMessage(err) })
+                if (!signal.aborted) setResult({ request, attempt, data: null, error: getErrorMessage(err) })
             })
 
-        return () => {
-            cancelled = true
-        }
+        return () => controller.abort()
     }, [request, attempt])
 
     const isFresh = result !== null && result.request === request && result.attempt === attempt
