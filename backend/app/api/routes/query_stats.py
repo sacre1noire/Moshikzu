@@ -13,12 +13,12 @@ router = APIRouter(prefix="/connections/{connection_id}/query-stats", tags=["que
 def monitor_status(connection_id: IdPath, user: CurrentUser, db: DbSession):
     get_connection_or_404(db, connection_id, user.id)
     monitor = db.execute(
-        select(QueryMonitor.sampled_at, QueryMonitor.error_message)
+        select(QueryMonitor.stream_id, QueryMonitor.sampled_at, QueryMonitor.error_message)
         .where(QueryMonitor.connection_id == connection_id)
-    ).first()
+    ).mappings().first()
     if monitor is None:
         return MonitorStatus(enabled=False)
-    return MonitorStatus(enabled=True, sampled_at=monitor.sampled_at, error_message=monitor.error_message)
+    return MonitorStatus(enabled=True, **monitor)
 
 
 @router.post("", status_code=204)
