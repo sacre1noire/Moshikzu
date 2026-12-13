@@ -76,7 +76,8 @@ users
   ├── auth_sessions
   └── connections
         ├── analysis_runs
-        │     └── findings
+        │     ├── findings
+        │     └── schema_snapshots
         └── query_log_entries
 ```
 
@@ -87,10 +88,11 @@ users
 | `connections` | параметры подключения к анализируемой БД | `id` (PK), `owner_id` (FK → `users.id`), `name`, `host`, `port`, `database`, `username`, `encrypted_password`, `created_at` |
 | `analysis_runs` | запуск анализа для подключения | `id` (PK), `connection_id` (FK → `connections.id`), `status` (`pending` / `running` / `done` / `failed`), `tables_count` (может быть пустым), `started_at`, `finished_at` (может быть пустым) |
 | `findings` | проблема, найденная при анализе | `id` (PK), `run_id` (FK → `analysis_runs.id`), `table_name`, `severity` (`low` / `medium` / `high`), `title`, `description` |
+| `schema_snapshots` | снимок схемы запуска | `run_id` (PK и FK → `analysis_runs.id`), `captured_at`, `tables` (JSONB) |
 | `query_log_entries` | SQL-запрос из журнала подключения | `id` (PK), `connection_id` (FK → `connections.id`), `query`, `is_anomaly`, `executed_at` |
 
 При удалении подключения PostgreSQL каскадно удаляет его запуски, находки и журнал запросов.
-При удалении запуска удаляются его находки. При удалении пользователя БД удаляет его сессии
+При удалении запуска удаляются его находки и снимок схемы. При удалении пользователя БД удаляет его сессии
 и сбрасывает `owner_id` его подключений.
 
 Пароль целевой PostgreSQL шифруется через Fernet. API исключает пароль и шифротекст из ответов.
@@ -236,6 +238,8 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `POST` | `/auth/logout` | отозвать текущую сессию и удалить cookie |
 | `POST` / `GET` | `/connections` | создать подключение / список |
 | `POST` | `/connections/{connection_id}/check` | проверить доступ к сохранённой PostgreSQL |
+| `GET` | `/connections/{connection_id}/schema` | снимок последнего успешного анализа со снимком или конкретного запуска по `run_id` |
+| `GET` | `/connections/{connection_id}/schema/table` | таблица по параметрам `schema_name` и `name`, опционально `run_id` |
 | `GET` / `PATCH` / `DELETE` | `/connections/{connection_id}` | получить / изменить / удалить |
 | `POST` / `GET` | `/connections/{connection_id}/runs` | создать запуск анализа (без тела) / запуски подключения |
 | `GET` / `PATCH` / `DELETE` | `/runs/{run_id}` | получить / изменить / удалить |
@@ -251,6 +255,16 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 Таймаут подключения составляет 5 секунд, выполнения SQL — 10 секунд.
 В Docker указывайте хост, доступный из контейнера API. Для базы в той же сети Compose
 подойдёт имя её сервиса. Адрес `localhost` внутри API относится к самому контейнеру.
+
+Сборщик читает системный каталог PostgreSQL в транзакции только для чтения.
+В снимок входят обычные и секционированные таблицы пользовательских схем, где у роли есть
+`USAGE` на схему и `SELECT` на таблицу. Сохраняются столбцы, типы, первичные и внешние
+ключи, ограничения уникальности и индексы. Для составных ключей сохраняется порядок столбцов.
+
+Если снимков ещё нет, запрос схемы без `run_id` возвращает `null`. Пустой снимок содержит
+`tables: []`. При явном выборе запуска сервер проверяет его принадлежность подключению.
+Отсутствующий снимок выбранного запуска или отсутствующая таблица дают `404`.
+Пример адреса карточки в API — `/connections/1/schema/table?schema_name=public&name=orders&run_id=3`.
 
 Коды ответов
 
@@ -395,8 +409,8 @@ frontend/src/
 - `shared/api/fakeRequest.ts` — отвечает с задержкой 0,7 с, чтобы было видно состояние загрузки.
 - Ошибку сервера можно имитировать, добавив `?fail` к адресу: например, `http://localhost:5173/?fail`.
 - Данные хранятся в памяти браузера: после перезагрузки страницы созданные и удалённые подключения сбрасываются.
-- Для схемы таблиц (`entities/table`) эндпоинта на backend пока нет: эти данные появятся, когда анализ
-  будет читать схему настоящей базы.
+- Граф схемы и карточка таблицы пока используют демонстрационные таблицы. Для чтения сохранённых
+  снимков на backend предусмотрены маршруты `/connections/{connection_id}/schema` и `/schema/table`.
 
 ## Состояния, формы и анимации
 
