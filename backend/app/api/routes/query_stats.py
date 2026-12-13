@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import CurrentUser, DbSession, IdPath, get_connection_or_404
 from app.core.config import settings
+from app.db.base import MAX_INT
 from app.models.query_stats import QueryMonitor, QuerySample, QueryWindow
 from app.schemas.query_stats import MonitorStatus, SampleRead, WindowRead
 
@@ -38,12 +39,23 @@ def disable_monitor(connection_id: IdPath, user: CurrentUser, db: DbSession):
 
 
 @router.get("/windows", response_model=list[WindowRead])
-def list_windows(connection_id: IdPath, user: CurrentUser, db: DbSession, limit: int = Query(100, ge=1, le=500)):
+def list_windows(
+    connection_id: IdPath, user: CurrentUser, db: DbSession,
+    limit: int = Query(100, ge=1, le=500),
+    pinned: int | None = Query(None, ge=1, le=MAX_INT),
+):
     get_connection_or_404(db, connection_id, user.id)
-    return db.scalars(
+    windows = list(db.scalars(
         select(QueryWindow).where(QueryWindow.connection_id == connection_id)
         .order_by(QueryWindow.id.desc()).limit(limit)
-    ).all()
+    ))
+    if pinned is not None and all(item.id != pinned for item in windows):
+        selected = db.scalar(
+            select(QueryWindow).where(QueryWindow.connection_id == connection_id, QueryWindow.id == pinned)
+        )
+        if selected is not None:
+            windows.append(selected)
+    return windows
 
 
 @router.get("/windows/{window_id}", response_model=list[SampleRead])
