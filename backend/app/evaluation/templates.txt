@@ -1,0 +1,71 @@
+# split|family|label|sql
+validation|customer|reference|SELECT email, city FROM shop.customers WHERE id = 42
+validation|customer|normal|SELECT city, email FROM shop.customers WHERE id = 9
+validation|customer|normal|SELECT email FROM shop.customers WHERE id = 5
+validation|customer|normal|SELECT id, email, city FROM shop.customers WHERE id = 21
+validation|customer|normal|SELECT c.email, c.city FROM shop.customers c WHERE c.id = 7
+validation|customer|novel|SELECT email, city FROM shop.customers ORDER BY city, email
+validation|customer|novel|SELECT city, count(*) FROM shop.customers GROUP BY city
+validation|catalog|reference|SELECT variant, title, price FROM shop.products WHERE sku = 12 ORDER BY variant
+validation|catalog|normal|SELECT title, price FROM shop.products WHERE sku = 21 ORDER BY variant
+validation|catalog|normal|SELECT variant, title, price FROM shop.products WHERE sku = 2 ORDER BY variant DESC
+validation|catalog|normal|SELECT sku, variant, title, price FROM shop.products WHERE sku = 8 ORDER BY variant
+validation|catalog|normal|SELECT variant, title, price FROM shop.products WHERE sku = 19 AND variant = 1
+validation|catalog|novel|SELECT variant, avg(price), max(price) FROM shop.products GROUP BY variant
+validation|catalog|novel|SELECT sku, title, price, rank() OVER (ORDER BY price DESC) FROM shop.products
+validation|customer_orders|reference|SELECT id, created_at, status FROM shop.orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 10
+validation|customer_orders|normal|SELECT id, status FROM shop.orders WHERE customer_id = 17 ORDER BY created_at DESC LIMIT 5
+validation|customer_orders|normal|SELECT id, created_at, status FROM shop.orders WHERE customer_id = 4 ORDER BY created_at DESC LIMIT 10 OFFSET 10
+validation|customer_orders|normal|SELECT id, created_at, status FROM shop.orders WHERE customer_id = 12 AND status = 'paid' ORDER BY created_at DESC LIMIT 10
+validation|customer_orders|normal|SELECT id, status, created_at FROM shop.orders WHERE customer_id = 3 ORDER BY created_at DESC LIMIT 10
+validation|customer_orders|novel|SELECT customer_id, count(*) FROM shop.orders GROUP BY customer_id HAVING count(*) > 5
+validation|customer_orders|novel|SELECT c.email, max(o.created_at) FROM shop.orders o JOIN shop.customers c ON c.id = o.customer_id GROUP BY c.email
+validation|lines|reference|SELECT line_no, sku, quantity FROM shop.order_items WHERE order_id = 17 ORDER BY line_no
+validation|lines|normal|SELECT line_no, sku, variant, quantity FROM shop.order_items WHERE order_id = 11 ORDER BY line_no
+validation|lines|normal|SELECT sku, quantity FROM shop.order_items WHERE order_id = 90 ORDER BY line_no
+validation|lines|normal|SELECT line_no, sku, quantity FROM shop.order_items WHERE order_id = 1 AND line_no = 3
+validation|lines|normal|SELECT line_no, sku, quantity FROM shop.order_items WHERE order_id = 91 ORDER BY line_no DESC
+validation|lines|novel|SELECT sku, sum(quantity) FROM shop.order_items GROUP BY sku ORDER BY sum(quantity) DESC
+validation|lines|novel|SELECT order_id, line_no, quantity FROM shop.order_items WHERE quantity > (SELECT avg(quantity) FROM shop.order_items)
+validation|archive|reference|SELECT archived_at FROM audit.orders WHERE order_id = 33
+validation|archive|normal|SELECT order_id, archived_at FROM audit.orders WHERE order_id = 12
+validation|archive|normal|SELECT a.archived_at FROM audit.orders a WHERE a.order_id = 22
+validation|archive|normal|SELECT archived_at FROM audit.orders WHERE order_id = 4 LIMIT 1
+validation|archive|normal|SELECT archived_at::date FROM audit.orders WHERE order_id = 55
+validation|archive|novel|SELECT archived_at::date, count(*) FROM audit.orders GROUP BY archived_at::date
+validation|archive|novel|SELECT o.customer_id, a.archived_at FROM audit.orders a JOIN shop.orders o ON o.id = a.order_id ORDER BY a.archived_at
+test|order_status|reference|SELECT status FROM shop.orders WHERE id = 5
+test|order_status|normal|SELECT status, created_at FROM shop.orders WHERE id = 10
+test|order_status|normal|SELECT id, status FROM shop.orders WHERE id = 88
+test|order_status|normal|SELECT o.status FROM shop.orders AS o WHERE o.id = 2
+test|order_status|normal|SELECT status FROM shop.orders WHERE id = 14 LIMIT 1
+test|order_status|novel|SELECT status, count(*), min(created_at) FROM shop.orders GROUP BY status
+test|order_status|novel|SELECT status FROM shop.orders WHERE created_at > now() - interval '30 days'
+test|checkout|reference|SELECT sum(i.quantity * p.price) FROM shop.order_items i JOIN shop.products p USING (sku, variant) WHERE i.order_id = 25
+test|checkout|normal|SELECT sum(p.price * i.quantity) FROM shop.order_items i JOIN shop.products p USING (sku, variant) WHERE i.order_id = 7
+test|checkout|normal|SELECT coalesce(sum(i.quantity * p.price), 0) FROM shop.order_items i JOIN shop.products p USING (sku, variant) WHERE i.order_id = 55
+test|checkout|normal|SELECT sum(i.quantity * p.price) AS total FROM shop.order_items i JOIN shop.products p USING (sku, variant) WHERE i.order_id = 18
+test|checkout|normal|SELECT count(*), sum(i.quantity * p.price) FROM shop.order_items i JOIN shop.products p USING (sku, variant) WHERE i.order_id = 41
+test|checkout|novel|SELECT p.variant, sum(i.quantity * p.price) FROM shop.order_items i JOIN shop.products p USING (sku, variant) GROUP BY p.variant
+test|checkout|novel|SELECT c.city, p.variant, sum(i.quantity * p.price) FROM shop.customers c JOIN shop.orders o ON o.customer_id = c.id JOIN shop.order_items i ON i.order_id = o.id JOIN shop.products p USING (sku, variant) GROUP BY c.city, p.variant
+test|events|reference|SELECT event_type FROM audit.events WHERE occurred_at = '2026-01-02 12:00:00+00'
+test|events|normal|SELECT occurred_at, event_type FROM audit.events WHERE occurred_at = '2026-01-03'
+test|events|normal|SELECT event_type FROM audit.events WHERE occurred_at = '2026-01-02' LIMIT 20
+test|events|normal|SELECT e.event_type FROM audit.events e WHERE e.occurred_at = '2026-01-01'
+test|events|normal|SELECT event_type FROM audit.events WHERE occurred_at = '2026-01-03' ORDER BY event_type
+test|events|novel|SELECT event_type, count(*) FROM audit.events GROUP BY event_type
+test|events|novel|SELECT occurred_at, lag(occurred_at) OVER (ORDER BY occurred_at) FROM audit.events
+test|lookup_email|reference|SELECT id FROM shop.customers WHERE email = 'a@example.test'
+test|lookup_email|normal|SELECT id, city FROM shop.customers WHERE email = 'b@example.test'
+test|lookup_email|normal|SELECT c.id FROM shop.customers c WHERE c.email = 'c@example.test'
+test|lookup_email|normal|SELECT id FROM shop.customers WHERE email = 'd@example.test' LIMIT 1
+test|lookup_email|normal|SELECT id, email FROM shop.customers WHERE email = 'e@example.test'
+test|lookup_email|novel|SELECT id FROM shop.customers WHERE email LIKE '%@example.test'
+test|lookup_email|novel|SELECT split_part(email, '@', 2), count(*) FROM shop.customers GROUP BY 1
+test|product_orders|reference|SELECT order_id FROM shop.order_items WHERE sku = 11 AND variant = 2 ORDER BY order_id DESC LIMIT 10
+test|product_orders|normal|SELECT order_id, quantity FROM shop.order_items WHERE sku = 9 AND variant = 1 ORDER BY order_id DESC LIMIT 15
+test|product_orders|normal|SELECT order_id FROM shop.order_items WHERE variant = 1 AND sku = 61 ORDER BY order_id DESC LIMIT 5
+test|product_orders|normal|SELECT order_id FROM shop.order_items WHERE sku = 12 AND variant = 3 ORDER BY order_id DESC LIMIT 20 OFFSET 20
+test|product_orders|normal|SELECT order_id FROM shop.order_items WHERE sku = 13 AND variant = 3 ORDER BY order_id LIMIT 10
+test|product_orders|novel|SELECT sku, variant, count(DISTINCT order_id) FROM shop.order_items GROUP BY sku, variant
+test|product_orders|novel|SELECT i.sku, o.status, sum(i.quantity) FROM shop.order_items i JOIN shop.orders o ON o.id = i.order_id GROUP BY i.sku, o.status
