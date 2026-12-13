@@ -1,11 +1,6 @@
-import { fakeRequest } from '../../shared/api/fakeRequest'
-import { runs } from './mock'
+import { apiRequest } from '../../shared/api/client'
 import type { AnalysisRun } from './model'
 
-export function getRuns(connectionId: number): Promise<AnalysisRun[]> {
-    return fakeRequest(() =>
-        runs
-            .filter((run) => run.connection_id === connectionId)
-            .sort((a, b) => b.id - a.id),
-    )
+export function getRuns(connectionId: number, signal: AbortSignal): Promise<AnalysisRun[]> {
+    return apiRequest(`/connections/${connectionId}/runs`, { signal })
 }

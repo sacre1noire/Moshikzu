@@ -8,7 +8,7 @@ import DataState from '../../shared/ui/DataState'
 
 function QueryLogPage() {
     const connectionId = useNumberParam('connectionId')
-    const load = useCallback(() => getQueryLog(connectionId), [connectionId])
+    const load = useCallback((signal: AbortSignal) => getQueryLog(connectionId, signal), [connectionId])
     const request = useRequest(load)
 
     const [onlyAnomalies, setOnlyAnomalies] = useState(false)

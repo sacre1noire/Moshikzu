@@ -17,16 +17,16 @@ interface Overview {
     findings: Finding[]
 }
 
-async function loadOverview(connectionId: number): Promise<Overview> {
-    const runs = await getRuns(connectionId)
+async function loadOverview(connectionId: number, signal: AbortSignal): Promise<Overview> {
+    const runs = await getRuns(connectionId, signal)
     const lastDoneRun = getLatestDoneRun(runs)
-    const findings = lastDoneRun ? await getFindings(lastDoneRun.id) : []
+    const findings = lastDoneRun ? await getFindings(lastDoneRun.id, signal) : []
     return { runs, lastDoneRun, findings }
 }
 
 function OverviewPage() {
     const connectionId = useNumberParam('connectionId')
-    const load = useCallback(() => loadOverview(connectionId), [connectionId])
+    const load = useCallback((signal: AbortSignal) => loadOverview(connectionId, signal), [connectionId])
     const request = useRequest(load)
 
     return (
@@ -40,7 +40,7 @@ function OverviewPage() {
                 <Stack>
                     <SimpleGrid cols={{ base: 1, sm: 3 }}>
                         <StatCard value={lastDoneRun?.tables_count ?? '—'} label="Таблиц в схеме" />
-                        <StatCard value={findings.length} label="Проблем найдено" />
+                        <StatCard value={lastDoneRun ? findings.length : '—'} label="Проблем найдено" />
                         <StatCard
                             value={lastDoneRun?.finished_at ? formatDate(lastDoneRun.finished_at) : '—'}
                             label="Последний успешный анализ"

@@ -11,20 +11,23 @@ import RunsComparison from './RunsComparison'
 interface RunOption {
     value: string
     label: string
+    timestamp: number
 }
 
-async function loadRunOptions(): Promise<RunOption[]> {
-    const connections = await getConnections()
-    const runsByConnection = await Promise.all(connections.map((connection) => getRuns(connection.id)))
+async function loadRunOptions(signal: AbortSignal): Promise<RunOption[]> {
+    const connections = await getConnections(signal)
+    const runsByConnection = await Promise.all(connections.map((connection) => getRuns(connection.id, signal)))
 
-    return connections.flatMap((connection, index) =>
+    const options = connections.flatMap((connection, index) =>
         runsByConnection[index]
             .filter((run) => run.status === 'done')
             .map((run) => ({
                 value: String(run.id),
+                timestamp: Date.parse(run.finished_at ?? run.started_at),
                 label: `${connection.name} — запуск #${run.id} от ${formatDate(run.finished_at ?? run.started_at)}`,
             })),
     )
+    return options.sort((a, b) => b.timestamp - a.timestamp)
 }
 
 function ComparePage() {
@@ -32,6 +35,8 @@ function ComparePage() {
 
     const [beforeId, setBeforeId] = useState<string | null>(null)
     const [afterId, setAfterId] = useState<string | null>(null)
+    const before = request.data?.find((option) => option.value === beforeId)
+    const after = request.data?.find((option) => option.value === afterId)
 
     return (
         <Page
@@ -65,20 +70,26 @@ function ComparePage() {
                             />
                         </Group>
 
-                        {beforeId === null || afterId === null ? (
+                        {!before || !after ? (
                             <EmptyState
                                 title="Выберите два запуска"
                                 description="Слева — более ранний, справа — более поздний"
                                 py="xl"
                             />
-                        ) : beforeId === afterId ? (
+                        ) : before.value === after.value ? (
                             <EmptyState
                                 title="Выбран один и тот же запуск"
                                 description="Для сравнения нужны два разных запуска"
                                 py="xl"
                             />
+                        ) : before.timestamp > after.timestamp ? (
+                            <EmptyState
+                                title="Запуски выбраны в обратном порядке"
+                                description="В поле «Было» выберите более ранний запуск"
+                                py="xl"
+                            />
                         ) : (
-                            <RunsComparison beforeRunId={Number(beforeId)} afterRunId={Number(afterId)} />
+                            <RunsComparison beforeRunId={Number(before.value)} afterRunId={Number(after.value)} />
                         )}
                     </Stack>
                 )}

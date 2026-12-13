@@ -52,10 +52,13 @@ function FindingsSection({ title, color, findings, emptyText }: FindingsSectionP
 
 function RunsComparison({ beforeRunId, afterRunId }: RunsComparisonProps) {
     const load = useCallback(
-        () =>
-            Promise.all([getFindings(beforeRunId), getFindings(afterRunId)]).then(([before, after]) =>
-                compareFindings(before, after),
-            ),
+        async (signal: AbortSignal) => {
+            const [before, after] = await Promise.all([
+                getFindings(beforeRunId, signal),
+                getFindings(afterRunId, signal),
+            ])
+            return compareFindings(before, after)
+        },
         [beforeRunId, afterRunId],
     )
     const request = useRequest(load)

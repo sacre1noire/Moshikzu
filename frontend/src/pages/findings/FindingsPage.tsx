@@ -17,19 +17,19 @@ interface LatestFindings {
     findings: Finding[]
 }
 
-async function loadLatestFindings(connectionId: number): Promise<LatestFindings | null> {
-    const runs = await getRuns(connectionId)
+async function loadLatestFindings(connectionId: number, signal: AbortSignal): Promise<LatestFindings | null> {
+    const runs = await getRuns(connectionId, signal)
     const run = getLatestDoneRun(runs)
     if (!run) {
         return null
     }
-    const findings = await getFindings(run.id)
+    const findings = await getFindings(run.id, signal)
     return { run, findings }
 }
 
 function FindingsPage() {
     const connectionId = useNumberParam('connectionId')
-    const load = useCallback(() => loadLatestFindings(connectionId), [connectionId])
+    const load = useCallback((signal: AbortSignal) => loadLatestFindings(connectionId, signal), [connectionId])
     const request = useRequest(load)
 
     const [filter, setFilter] = useState<FindingsFilterValue>(EMPTY_FILTER)
@@ -75,7 +75,7 @@ function FindingsPage() {
                                         <FindingCard
                                             key={finding.id}
                                             finding={finding}
-                                            tableHref={`/connections/${connectionId}/tables/${finding.table_name}`}
+                                            tableHref={`/connections/${connectionId}/tables/${encodeURIComponent(finding.table_name)}`}
                                         />
                                     ))
                                 )}

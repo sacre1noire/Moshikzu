@@ -1,11 +1,6 @@
-import { fakeRequest } from '../../shared/api/fakeRequest'
-import { queryLog } from './mock'
+import { apiRequest } from '../../shared/api/client'
 import type { QueryLogEntry } from './model'
 
-export function getQueryLog(connectionId: number): Promise<QueryLogEntry[]> {
-    return fakeRequest(() =>
-        queryLog
-            .filter((entry) => entry.connection_id === connectionId)
-            .sort((a, b) => b.id - a.id),
-    )
+export function getQueryLog(connectionId: number, signal: AbortSignal): Promise<QueryLogEntry[]> {
+    return apiRequest(`/connections/${connectionId}/query-logs`, { signal })
 }
