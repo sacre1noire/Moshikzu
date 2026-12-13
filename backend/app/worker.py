@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db.session import SessionLocal
 from app.models.analysis_run import AnalysisRun
 from app.models.connection import Connection
+from app.services.schema_rules import analyze_schema
 from app.services.schema_snapshots import collect_tables, save_snapshot
 from app.services.target_database import TargetDatabaseError
 
@@ -70,6 +71,7 @@ def analyze(run_id: int) -> None:
 
     # Внешний запрос выполняется без транзакции в служебной базе.
     tables = collect_tables(connection)
+    findings = list(analyze_schema(run_id, tables))
 
     with SessionLocal.begin() as db:
         current = db.get(Connection, connection.id, with_for_update=True)
@@ -82,6 +84,7 @@ def analyze(run_id: int) -> None:
         if any(getattr(current, field) != getattr(connection, field) for field in fields):
             raise TargetDatabaseError("Параметры подключения изменились. Запустите анализ повторно.")
         save_snapshot(db, run, tables)
+        db.add_all(findings)
         run.status = "done"
         run.finished_at = func.now()
 

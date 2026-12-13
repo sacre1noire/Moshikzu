@@ -2,7 +2,7 @@ import { Anchor, Button, Card, Collapse, Group, Text } from '@mantine/core'
 import { IconChevronDown } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Finding } from './model'
+import { findingTableName, type Finding } from './model'
 import SeverityBadge from './SeverityBadge'
 
 interface FindingCardProps {
@@ -25,10 +25,10 @@ function FindingCard({ finding, tableHref }: FindingCardProps) {
                     Таблица:{' '}
                     {tableHref ? (
                         <Anchor component={Link} to={tableHref} size="sm">
-                            {finding.table_name}
+                            {findingTableName(finding)}
                         </Anchor>
                     ) : (
-                        finding.table_name
+                        findingTableName(finding)
                     )}
                 </Text>
 

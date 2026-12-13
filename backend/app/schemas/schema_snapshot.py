@@ -12,6 +12,7 @@ class ColumnInfo(BaseModel):
 
 class IndexInfo(BaseModel):
     name: str
+    access_method: str | None = None
     definition: str
     # None обозначает выражение на соответствующей позиции ключа индекса.
     columns: list[str | None]

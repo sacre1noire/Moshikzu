@@ -51,7 +51,7 @@ function FindingsPage() {
                         </Text>
 
                         {findings.length === 0 ? (
-                            <EmptyState title="Проблем не найдено" description="Схема выглядит хорошо" py="xl" />
+                            <EmptyState title="У этого запуска нет находок" py="xl" />
                         ) : (
                             <>
                                 <FindingsFilter value={filter} onChange={setFilter} />

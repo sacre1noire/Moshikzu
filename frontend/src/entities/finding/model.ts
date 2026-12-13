@@ -3,10 +3,17 @@ export type Severity = 'low' | 'medium' | 'high'
 export interface Finding {
     id: number
     run_id: number
+    schema_name: string | null
+    rule_code: string | null
+    affected_columns: string[] | null
     table_name: string
     severity: Severity
     title: string
     description: string
+}
+
+export function findingTableName(finding: Finding): string {
+    return finding.schema_name ? `${finding.schema_name}.${finding.table_name}` : finding.table_name
 }
 
 export const SEVERITY_LABELS: Record<Severity, string> = {

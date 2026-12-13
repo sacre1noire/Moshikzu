@@ -49,7 +49,7 @@ CONSTRAINTS = """
 """
 
 INDEXES = """
-    SELECT i.indrelid AS table_id, t.relname AS name,
+    SELECT i.indrelid AS table_id, t.relname AS name, am.amname AS access_method,
            pg_get_indexdef(i.indexrelid) AS definition,
            i.indisunique AS is_unique, i.indpred IS NOT NULL AS is_partial,
            i.indisvalid AS is_valid,
@@ -61,6 +61,7 @@ INDEXES = """
            ) AS columns
     FROM pg_index i
     JOIN pg_class t ON t.oid = i.indexrelid
+    JOIN pg_am am ON am.oid = t.relam
     WHERE i.indrelid = ANY(%s::oid[])
     ORDER BY i.indrelid, t.relname
 """

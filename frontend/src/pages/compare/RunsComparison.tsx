@@ -2,7 +2,7 @@ import { Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useCallback } from 'react'
 import { getFindings } from '../../entities/finding/api'
 import { compareFindings } from '../../entities/finding/compare'
-import { sortBySeverity, type Finding } from '../../entities/finding/model'
+import { findingTableName, sortBySeverity, type Finding } from '../../entities/finding/model'
 import SeverityBadge from '../../entities/finding/SeverityBadge'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
@@ -39,7 +39,7 @@ function FindingsSection({ title, color, findings, emptyText }: FindingsSectionP
                             <Text size="sm">
                                 {finding.title}{' '}
                                 <Text span size="sm" c="dimmed">
-                                    — {finding.table_name}
+                                    — {findingTableName(finding)}
                                 </Text>
                             </Text>
                         </Group>

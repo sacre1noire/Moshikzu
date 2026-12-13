@@ -1,4 +1,4 @@
-import type { Finding, Severity } from '../../entities/finding/model'
+import { findingTableName, type Finding, type Severity } from '../../entities/finding/model'
 
 export type SeverityFilter = Severity | 'all'
 
@@ -19,7 +19,8 @@ export function filterFindings(findings: Finding[], filter: FindingsFilterValue)
         const severityMatches = filter.severity === 'all' || finding.severity === filter.severity
         const searchMatches =
             search === '' ||
-            finding.table_name.toLowerCase().includes(search) ||
+            findingTableName(finding).toLowerCase().includes(search) ||
+            finding.affected_columns?.some((column) => column.toLowerCase().includes(search)) ||
             finding.title.toLowerCase().includes(search)
 
         return severityMatches && searchMatches

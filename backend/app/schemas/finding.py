@@ -24,6 +24,9 @@ class FindingRead(BaseModel):
 
     id: int
     run_id: int
+    schema_name: str | None
+    rule_code: str | None
+    affected_columns: list[str] | None
     table_name: str
     severity: Severity
     title: str
