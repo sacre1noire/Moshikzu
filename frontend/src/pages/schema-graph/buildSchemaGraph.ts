@@ -1,64 +1,69 @@
 import { MarkerType, Position, type Edge, type Node } from '@xyflow/react'
 import type { TableInfo } from '../../entities/table/model'
 
-const STEP_X = 280
-const STEP_Y = 110
+type TableNode = Node<{ label: string; schema: string; name: string }>
 
-function getLevels(tables: TableInfo[]): Map<string, number> {
-    const byName = new Map(tables.map((table) => [table.name, table]))
+function tableId(schema: string, name: string): string {
+    return `${encodeURIComponent(schema)}:${encodeURIComponent(name)}`
+}
+
+export function buildSchemaGraph(tables: TableInfo[]): { nodes: TableNode[]; edges: Edge[] } {
+    const byId = new Map(tables.map((table) => [tableId(table.schema_name, table.name), table]))
     const levels = new Map<string, number>()
     const inProgress = new Set<string>()
 
-    function levelOf(name: string): number {
-        const known = levels.get(name)
+    function levelOf(id: string): number {
+        const known = levels.get(id)
         if (known !== undefined) return known
+        const table = byId.get(id)
+        if (!table || inProgress.has(id)) return 0
 
-        const table = byName.get(name)
-        if (!table || inProgress.has(name)) return 0
-
-        inProgress.add(name)
-        const parentLevels = table.foreign_keys
-            .filter((foreignKey) => foreignKey.references_table !== name)
-            .map((foreignKey) => levelOf(foreignKey.references_table))
-        const level = parentLevels.length === 0 ? 0 : Math.max(...parentLevels) + 1
-        inProgress.delete(name)
-
-        levels.set(name, level)
+        inProgress.add(id)
+        let level = 0
+        for (const key of table.foreign_keys) {
+            const parent = tableId(key.references_schema, key.references_table)
+            if (parent !== id && byId.has(parent)) level = Math.max(level, levelOf(parent) + 1)
+        }
+        inProgress.delete(id)
+        levels.set(id, level)
         return level
     }
 
-    tables.forEach((table) => levelOf(table.name))
-    return levels
-}
-
-export function buildSchemaGraph(tables: TableInfo[]): { nodes: Node[]; edges: Edge[] } {
-    const levels = getLevels(tables)
     const rowsUsed = new Map<number, number>()
-
-    const nodes: Node[] = tables.map((table) => {
-        const level = levels.get(table.name) ?? 0
+    const nodes: TableNode[] = []
+    const edges: Edge[] = []
+    for (const [id, table] of byId) {
+        const level = levelOf(id)
         const row = rowsUsed.get(level) ?? 0
         rowsUsed.set(level, row + 1)
-
-        return {
-            id: table.name,
-            position: { x: level * STEP_X, y: row * STEP_Y },
-            data: { label: table.name },
+        nodes.push({
+            id,
+            position: { x: level * 420, y: row * 140 },
+            data: { label: `${table.schema_name}.${table.name}`, schema: table.schema_name, name: table.name },
             sourcePosition: Position.Left,
             targetPosition: Position.Right,
-            style: { cursor: 'pointer' },
+            style: { cursor: 'pointer', width: 190, overflowWrap: 'anywhere' },
+        })
+
+        // Несколько связей между одной парой таблиц иначе перекрывают друг друга.
+        const labels = new Map<string, string[]>()
+        for (const key of table.foreign_keys) {
+            const target = tableId(key.references_schema, key.references_table)
+            if (!byId.has(target)) continue
+            const columns = key.columns.join(', ')
+            const group = labels.get(target)
+            if (group) group.push(columns)
+            else labels.set(target, [columns])
         }
-    })
-
-    const edges: Edge[] = tables.flatMap((table) =>
-        table.foreign_keys.map((foreignKey) => ({
-            id: `${table.name}.${foreignKey.column}`,
-            source: table.name,
-            target: foreignKey.references_table,
-            label: foreignKey.column,
-            markerEnd: { type: MarkerType.ArrowClosed },
-        })),
-    )
-
+        for (const [target, columns] of labels) {
+            edges.push({
+                id: `${id}>${target}`,
+                source: id,
+                target,
+                label: columns.join(' · '),
+                markerEnd: { type: MarkerType.ArrowClosed },
+            })
+        }
+    }
     return { nodes, edges }
 }

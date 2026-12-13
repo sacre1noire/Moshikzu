@@ -1,9 +1,11 @@
-import { Box, Stack, Text, useComputedColorScheme } from '@mantine/core'
+import { Box, EmptyState, Stack, Text, useComputedColorScheme } from '@mantine/core'
 import { Background, Controls, MiniMap, ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { getTables } from '../../entities/table/api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { getSchema } from '../../entities/table/api'
+import { tableHref } from '../../entities/table/model'
+import { formatDate } from '../../shared/lib/formatDate'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
@@ -14,22 +16,33 @@ function SchemaGraphPage() {
     const navigate = useNavigate()
     const colorScheme = useComputedColorScheme('light')
 
-    const load = useCallback(() => getTables(connectionId), [connectionId])
+    const [params] = useSearchParams()
+    const runId = params.get('run_id')
+    const load = useCallback((signal: AbortSignal) => getSchema(connectionId, runId, signal), [connectionId, runId])
     const request = useRequest(load)
 
     return (
         <DataState
             request={request}
             emptyTitle="Схема ещё не загружена"
-            emptyDescription="Таблицы и связи появятся после первого анализа"
+            emptyDescription="Запустите анализ на вкладке «Обзор»"
         >
-            {(tables) => {
-                const { nodes, edges } = buildSchemaGraph(tables)
+            {(snapshot) => {
+                if (!snapshot.tables.length) {
+                    return (
+                        <EmptyState
+                            title="В снимке нет доступных таблиц"
+                            description="Проверьте права USAGE на схему и SELECT на таблицы."
+                            py="xl"
+                        />
+                    )
+                }
+                const { nodes, edges } = buildSchemaGraph(snapshot.tables)
 
                 return (
                     <Stack>
                         <Text size="sm" c="dimmed">
-                            Нажмите на таблицу, чтобы открыть её карточку
+                            Запуск #{snapshot.run_id} · {formatDate(snapshot.captured_at)} · Таблиц: {nodes.length}
                         </Text>
 
                         <Box h={600}>
@@ -42,7 +55,7 @@ function SchemaGraphPage() {
                                 nodesDraggable={false}
                                 nodesConnectable={false}
                                 onNodeClick={(_event, node) =>
-                                    navigate(`/connections/${connectionId}/tables/${node.id}`)
+                                    navigate(tableHref(connectionId, node.data.schema, node.data.name, snapshot.run_id))
                                 }
                             >
                                 <Background />

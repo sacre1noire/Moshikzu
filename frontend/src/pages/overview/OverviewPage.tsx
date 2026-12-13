@@ -1,5 +1,6 @@
-import { EmptyState, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, EmptyState, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { getFindings } from '../../entities/finding/api'
 import type { Finding } from '../../entities/finding/model'
 import { getRuns } from '../../entities/run/api'
@@ -81,7 +82,11 @@ function OverviewResults({ runs, lastDoneRun, findings }: Overview) {
                         {runs.map((run) => (
                             <Table.Tr key={run.id}>
                                 <Table.Td>
-                                    #{run.id}
+                                    {run.automatic && run.status === 'done' ? (
+                                        <Anchor component={Link} to={`schema?run_id=${run.id}`}>
+                                            Граф #{run.id}
+                                        </Anchor>
+                                    ) : `#${run.id}`}
                                     <Text size="xs" c="dimmed">{run.automatic ? 'Автоматический' : 'Ручной'}</Text>
                                 </Table.Td>
                                 <Table.Td>

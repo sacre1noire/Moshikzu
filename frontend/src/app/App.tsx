@@ -37,7 +37,7 @@ function App() {
                                     <Route path="schema" element={<SchemaGraphPage />} />
                                     <Route path="findings" element={<FindingsPage />} />
                                     <Route path="query-log" element={<QueryLogPage />} />
-                                    <Route path="tables/:tableName" element={<TableDetailsPage />} />
+                                    <Route path="tables/:tableName?" element={<TableDetailsPage />} />
                                 </Route>
 
                                 <Route path="compare" element={<ComparePage />} />

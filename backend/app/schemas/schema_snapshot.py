@@ -39,6 +39,15 @@ class TableInfo(BaseModel):
     foreign_keys: list[ForeignKeyInfo] = Field(default_factory=list)
 
 
+class ForeignKeyDetails(ForeignKeyInfo):
+    target_available: bool
+
+
+class TableDetails(TableInfo):
+    run_id: int
+    foreign_keys: list[ForeignKeyDetails] = Field(default_factory=list)
+
+
 class SnapshotRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

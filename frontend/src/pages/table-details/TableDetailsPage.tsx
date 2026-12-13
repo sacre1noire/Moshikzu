@@ -1,7 +1,8 @@
-import { Anchor, Card, List, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Card, Code, List, Stack, Table, Text, Title } from '@mantine/core'
 import { useCallback } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getTable } from '../../entities/table/api'
+import { tableHref } from '../../entities/table/model'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
 import DataState from '../../shared/ui/DataState'
@@ -9,20 +10,30 @@ import DataState from '../../shared/ui/DataState'
 function TableDetailsPage() {
     const connectionId = useNumberParam('connectionId')
     const { tableName = '' } = useParams()
+    const [params] = useSearchParams()
+    const schema = params.get('schema_name') ?? 'public'
+    const name = params.get('name') ?? tableName
+    const runId = params.get('run_id')
 
-    const load = useCallback(() => getTable(connectionId, tableName), [connectionId, tableName])
+    const load = useCallback(
+        (signal: AbortSignal) => getTable(connectionId, schema, name, runId, signal),
+        [connectionId, schema, name, runId],
+    )
     const request = useRequest(load)
+    const snapshotId = request.data?.run_id ?? runId
+    const graphPath = `/connections/${connectionId}/schema`
 
     return (
         <Stack>
-            <Anchor component={Link} to={`/connections/${connectionId}/schema`} size="sm">
+            <Anchor component={Link} to={snapshotId ? `${graphPath}?run_id=${encodeURIComponent(snapshotId)}` : graphPath} size="sm">
                 ← К графу схемы
             </Anchor>
 
             <DataState request={request}>
                 {(table) => (
                     <Stack>
-                        <Title order={3}>Таблица: {table.name}</Title>
+                        <Title order={3}>{table.schema_name}.{table.name}</Title>
+                        <Text size="sm" c="dimmed">Запуск #{table.run_id}</Text>
 
                         <Card withBorder>
                             <Table.ScrollContainer minWidth={480}>
@@ -51,42 +62,52 @@ function TableDetailsPage() {
                         </Card>
 
                         <Card withBorder>
-                            <Title order={4} mb="xs">
-                                Индексы
-                            </Title>
-
-                            <List>
-                                {table.indexes.map((index) => (
-                                    <List.Item key={index}>{index}</List.Item>
-                                ))}
-                            </List>
+                            <Title order={4} mb="xs">Ключи и ограничения уникальности</Title>
+                            <Text size="sm">Первичный ключ: {table.primary_key.join(', ') || 'отсутствует'}</Text>
+                            {Object.entries(table.unique_constraints).map(([constraint, columns]) => (
+                                <Text key={constraint} size="sm">{constraint} · UNIQUE ({columns.join(', ')})</Text>
+                            ))}
                         </Card>
 
                         <Card withBorder>
-                            <Title order={4} mb="xs">
-                                Внешние ключи
-                            </Title>
+                            <Title order={4} mb="xs">Индексы</Title>
+                            {table.indexes.length === 0 && <Text c="dimmed">Индексов нет</Text>}
+                            {table.indexes.map((index) => (
+                                <Stack key={index.name} gap={4} mb="sm">
+                                    <Text size="sm">{index.name}{!index.is_valid && ' · недействителен'}</Text>
+                                    <Code block>{index.definition}</Code>
+                                </Stack>
+                            ))}
+                        </Card>
 
-                            {table.foreign_keys.length === 0 ? (
-                                <Text size="sm" c="dimmed">
-                                    Таблица ни на кого не ссылается
-                                </Text>
-                            ) : (
-                                <List>
-                                    {table.foreign_keys.map((foreignKey) => (
-                                        <List.Item key={foreignKey.column}>
-                                            {foreignKey.column} →{' '}
-                                            <Anchor
-                                                component={Link}
-                                                to={`/connections/${connectionId}/tables/${foreignKey.references_table}`}
-                                            >
-                                                {foreignKey.references_table}
-                                            </Anchor>
-                                            .{foreignKey.references_column}
+                        <Card withBorder>
+                            <Title order={4} mb="xs">Внешние ключи</Title>
+                            {table.foreign_keys.length === 0 && <Text c="dimmed">Внешних ключей нет</Text>}
+                            <List>
+                                {table.foreign_keys.map((key) => {
+                                    const target = `${key.references_schema}.${key.references_table}`
+                                    return (
+                                        <List.Item key={key.name}>
+                                            {key.name} ({key.columns.join(', ')}) →{' '}
+                                            {key.target_available ? (
+                                                <Anchor
+                                                    component={Link}
+                                                    to={tableHref(
+                                                        connectionId,
+                                                        key.references_schema,
+                                                        key.references_table,
+                                                        table.run_id,
+                                                    )}
+                                                >
+                                                    {target}
+                                                </Anchor>
+                                            ) : target}
+                                            {' '}({key.references_columns.join(', ')})
+                                            {!key.target_available && ' · таблица вне снимка'}
                                         </List.Item>
-                                    ))}
-                                </List>
-                            )}
+                                    )
+                                })}
+                            </List>
                         </Card>
                     </Stack>
                 )}

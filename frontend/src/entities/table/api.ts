@@ -1,18 +1,19 @@
-import { fakeRequest } from '../../shared/api/fakeRequest'
-import { tablesByConnection } from './mock'
-import type { TableInfo } from './model'
+import { apiRequest } from '../../shared/api/client'
+import type { SchemaSnapshot, TableDetails } from './model'
 
-export function getTables(connectionId: number): Promise<TableInfo[]> {
-    return fakeRequest(() => tablesByConnection[connectionId] ?? [])
+export function getSchema(connectionId: number, runId: string | null, signal: AbortSignal): Promise<SchemaSnapshot | null> {
+    const query = runId === null ? '' : `?${new URLSearchParams({ run_id: runId })}`
+    return apiRequest(`/connections/${connectionId}/schema${query}`, { signal })
 }
 
-export function getTable(connectionId: number, tableName: string): Promise<TableInfo> {
-    return fakeRequest(() => {
-        const tables = tablesByConnection[connectionId] ?? []
-        const table = tables.find((item) => item.name === tableName)
-        if (!table) {
-            throw new Error(`Таблица «${tableName}» не найдена`)
-        }
-        return table
-    })
+export function getTable(
+    connectionId: number,
+    schema: string,
+    name: string,
+    runId: string | null,
+    signal: AbortSignal,
+): Promise<TableDetails> {
+    const params = new URLSearchParams({ schema_name: schema, name })
+    if (runId !== null) params.set('run_id', runId)
+    return apiRequest(`/connections/${connectionId}/schema/table?${params}`, { signal })
 }

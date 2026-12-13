@@ -5,6 +5,7 @@ import FindingCard from '../../entities/finding/FindingCard'
 import { sortBySeverity, type Finding } from '../../entities/finding/model'
 import { getRuns } from '../../entities/run/api'
 import { getLatestDoneRun, type AnalysisRun } from '../../entities/run/model'
+import { tableHref } from '../../entities/table/model'
 import FindingsFilter from '../../features/filter-findings/FindingsFilter'
 import { EMPTY_FILTER, filterFindings, type FindingsFilterValue } from '../../features/filter-findings/model'
 import { formatDate } from '../../shared/lib/formatDate'
@@ -75,7 +76,12 @@ function FindingsPage() {
                                         <FindingCard
                                             key={finding.id}
                                             finding={finding}
-                                            tableHref={`/connections/${connectionId}/tables/${encodeURIComponent(finding.table_name)}`}
+                                            tableHref={tableHref(
+                                                connectionId,
+                                                finding.schema_name ?? 'public',
+                                                finding.table_name,
+                                                run.automatic ? run.id : undefined,
+                                            )}
                                         />
                                     ))
                                 )}

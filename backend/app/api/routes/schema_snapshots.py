@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.deps import CurrentUser, DbSession, IdPath, get_connection_or_404
 from app.db.base import MAX_INT
 from app.models.schema_snapshot import SchemaSnapshot
-from app.schemas.schema_snapshot import SnapshotRead, TableInfo
+from app.schemas.schema_snapshot import SnapshotRead, TableDetails
 from app.services.schema_snapshots import get_snapshot
 
 router = APIRouter(prefix="/connections/{connection_id}/schema", tags=["schema"])
@@ -32,7 +32,7 @@ def read_schema(snapshot: Snapshot):
     return snapshot
 
 
-@router.get("/table", response_model=TableInfo)
+@router.get("/table", response_model=TableDetails)
 def read_table(
     snapshot: Snapshot,
     schema_name: Annotated[str, Query(min_length=1)],
@@ -41,5 +41,13 @@ def read_table(
     if snapshot is not None:
         for table in snapshot.tables:
             if table["schema_name"] == schema_name and table["name"] == name:
-                return table
+                available = {(item["schema_name"], item["name"]) for item in snapshot.tables}
+                keys = [
+                    {
+                        **key,
+                        "target_available": (key["references_schema"], key["references_table"]) in available,
+                    }
+                    for key in table["foreign_keys"]
+                ]
+                return {**table, "run_id": snapshot.run_id, "foreign_keys": keys}
     raise HTTPException(status_code=404, detail="Table not found in schema snapshot")
