@@ -213,6 +213,78 @@ docker compose logs db migrate api worker web
 docker compose down
 ```
 
+## Демонстрационная PostgreSQL
+
+Файл `compose.demo.yaml` добавляет к основному проекту отдельную PostgreSQL 18 с базой
+`shop` и расширением `pg_stat_statements`. Сервис доступен внутри сети Compose.
+Его данные хранятся в томе `demo_data`. При первой настройке сгенерируйте ещё два значения
+командой `openssl rand -hex 32` и задайте их в корневом `.env` как `DEMO_ADMIN_PASSWORD`
+и `DEMO_READER_PASSWORD`. Запускайте команды из корня проекта.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml up -d --build
+docker compose -f compose.yaml -f compose.demo.yaml ps
+```
+
+После перехода `demo-db` в состояние `healthy` создайте подключение в Moshikzu.
+
+| Поле | Значение |
+|---|---|
+| Название | Интернет-магазин |
+| Хост | `demo-db` |
+| Порт | `5432` |
+| База данных | `shop` |
+| Пользователь | `demo_reader` |
+| Пароль | значение `DEMO_READER_PASSWORD` из корневого `.env` |
+
+Роль `demo_reader` читает таблицы и статистику запросов других ролей в демонстрационном
+кластере через `pg_read_all_stats`. Для нагрузки используется отдельная роль `demo_load`.
+SQL из `demo/init` выполняется при первом создании базы. В исходном наборе 1 000 клиентов,
+600 вариантов товаров, 10 000 заказов и 30 000 позиций заказов.
+
+### Сравнение двух анализов
+
+1. Проверьте подключение и запустите анализ на вкладке «Обзор». Ожидаются шесть таблиц
+   и две находки. У `audit.events` отсутствует первичный ключ, у `shop.orders` отсутствует
+   индекс для `customer_id`. В графе видны две таблицы с именем `orders` в разных схемах
+   и составная связь `shop.order_items` с `shop.products`.
+2. Добавьте индекс в демо-БД.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo_admin -d shop -v ON_ERROR_STOP=1 -c 'CREATE INDEX IF NOT EXISTS demo_orders_customer_idx ON shop.orders (customer_id)'
+```
+
+3. Запустите второй анализ. В сравнении ожидаются одна исправленная проблема и одна
+   оставшаяся. Откройте `shop.orders` в графе второго запуска. В истории таблицы должен
+   появиться индекс `demo_orders_customer_idx`.
+4. Для повторной демонстрации верните исходную структуру демо-БД командой ниже.
+   Снимки предыдущих запусков сохранятся в служебной базе.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo_admin -d shop -v ON_ERROR_STOP=1 -c 'DROP INDEX IF EXISTS shop.demo_orders_customer_idx'
+```
+
+### Нагрузка для статистики SQL
+
+Выполняйте сценарии по отдельности. `normal.sql` создаёт 100 повторов пяти запросов
+магазина, `report.sql` добавляет редкий отчёт по городам и вариантам товаров,
+а `burst.sql` выполняет 1 000 чтений заказов одного клиента и 1 000 обновлений статусов
+в демо-БД. Фиксированный seed воспроизводит выбор параметров при одинаковой версии pgbench.
+Каждый вызов добавляет данные к накопленным счётчикам PostgreSQL.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db pgbench -U demo_load -n -c 1 -t 100 --random-seed=42 -f /workload/normal.sql shop
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db pgbench -U demo_load -n -c 1 -t 1 --random-seed=42 -f /workload/report.sql shop
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db pgbench -U demo_load -n -c 1 -t 1000 --random-seed=42 -f /workload/burst.sql shop
+```
+
+Для просмотра агрегатов нагрузки и остановки проекта вместе с демо-БД используйте
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml exec -T demo-db psql -U demo_admin -d shop -c "SELECT query, calls, mean_exec_time FROM pg_stat_statements WHERE userid = 'demo_load'::regrole ORDER BY calls DESC"
+docker compose -f compose.yaml -f compose.demo.yaml down
+```
+
 ## Запуск backend
 
 Требуется Python 3.12+ и PostgreSQL.
