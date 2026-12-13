@@ -47,6 +47,9 @@ function ConnectionsPage() {
                                         >
                                             Открыть
                                         </Button>
+                                        <Button component={Link} to={`/connections/${connection.id}/edit`} variant="default">
+                                            Изменить
+                                        </Button>
 
                                         <DeleteConnectionButton
                                             connection={connection}

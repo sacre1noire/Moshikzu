@@ -1,8 +1,10 @@
 import { Alert, Button, Group, NumberInput, PasswordInput, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useState } from 'react'
-import { createConnection } from '../../entities/connection/api'
-import type { Connection } from '../../entities/connection/model'
+import { Link } from 'react-router-dom'
+import { createConnection, updateConnection } from '../../entities/connection/api'
+import type { Connection, ConnectionCreate } from '../../entities/connection/model'
+import { ApiError } from '../../shared/api/client'
 import { getErrorMessage } from '../../shared/lib/getErrorMessage'
 import classes from '../../shared/ui/animations.module.css'
 
@@ -15,24 +17,25 @@ interface FormValues {
     password: string
 }
 
-interface CreateConnectionFormProps {
-    onCreated: (connection: Connection) => void
+interface ConnectionFormProps {
+    connection?: Connection
+    onSaved: (connection: Connection) => void
 }
 
 function required(message: string) {
     return (value: string) => (value.trim() ? null : message)
 }
 
-function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
+function ConnectionForm({ connection, onSaved }: ConnectionFormProps) {
     const [submitError, setSubmitError] = useState<string | null>(null)
 
     const form = useForm<FormValues>({
         initialValues: {
-            name: '',
-            host: '',
-            port: 5432,
-            database: '',
-            username: '',
+            name: connection?.name ?? '',
+            host: connection?.host ?? '',
+            port: connection?.port ?? 5432,
+            database: connection?.database ?? '',
+            username: connection?.username ?? '',
             password: '',
         },
 
@@ -51,7 +54,10 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                     : 'Порт — целое число от 1 до 65535',
             database: required('Введите название базы данных'),
             username: required('Введите пользователя'),
-            password: (value) => (value ? null : 'Введите пароль'),
+            password: (value) => {
+                if (connection && value === '') return null
+                return value.trim() ? null : 'Введите пароль'
+            },
         },
     })
 
@@ -59,16 +65,28 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
         setSubmitError(null)
 
         try {
-            const connection = await createConnection({
+            const data: ConnectionCreate = {
                 name: values.name.trim(),
                 host: values.host.trim(),
                 port: Number(values.port),
                 database: values.database.trim(),
                 username: values.username.trim(),
                 password: values.password,
-            })
-            onCreated(connection)
+            }
+            if (!connection) {
+                onSaved(await createConnection(data))
+                return
+            }
+
+            const changes: Partial<ConnectionCreate> = {}
+            for (const field of ['name', 'host', 'database', 'username'] as const) {
+                if (data[field] !== connection[field]) changes[field] = data[field]
+            }
+            if (data.port !== connection.port) changes.port = data.port
+            if (data.password) changes.password = data.password
+            onSaved(Object.keys(changes).length ? await updateConnection(connection.id, changes) : connection)
         } catch (error) {
+            if (error instanceof ApiError && error.status === 422) form.setErrors(error.fields)
             setSubmitError(getErrorMessage(error))
         }
     }
@@ -117,9 +135,10 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                 />
 
                 <PasswordInput
-                    label="Пароль"
-                    placeholder="Введите пароль"
-                    withAsterisk
+                    label={connection ? 'Новый пароль' : 'Пароль'}
+                    description={connection ? 'Оставьте поле пустым, чтобы сохранить текущий пароль' : undefined}
+                    autoComplete="new-password"
+                    withAsterisk={!connection}
                     {...form.getInputProps('password')}
                 />
 
@@ -130,11 +149,14 @@ function CreateConnectionForm({ onCreated }: CreateConnectionFormProps) {
                 )}
 
                 <Button type="submit" loading={form.submitting}>
-                    Сохранить подключение
+                    {connection ? 'Сохранить изменения' : 'Сохранить подключение'}
+                </Button>
+                <Button component={Link} to={connection ? `/connections/${connection.id}` : '/'} variant="default">
+                    Отмена
                 </Button>
             </Stack>
         </form>
     )
 }
 
-export default CreateConnectionForm
+export default ConnectionForm

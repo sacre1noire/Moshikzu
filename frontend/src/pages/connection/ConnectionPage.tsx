@@ -1,6 +1,6 @@
-import { Group, Stack } from '@mantine/core'
+import { Button, Group, Stack } from '@mantine/core'
 import { useCallback, useEffect } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { getConnection } from '../../entities/connection/api'
 import { rememberLastConnection } from '../../entities/connection/lastConnection'
 import { getConnectionAddress } from '../../entities/connection/model'
@@ -15,7 +15,7 @@ function ConnectionPage() {
     const connectionId = useNumberParam('connectionId')
     const navigate = useNavigate()
 
-    const loadConnection = useCallback(() => getConnection(connectionId), [connectionId])
+    const loadConnection = useCallback((signal: AbortSignal) => getConnection(connectionId, signal), [connectionId])
     const request = useRequest(loadConnection)
 
     const connection = request.data
@@ -35,7 +35,12 @@ function ConnectionPage() {
             size="lg"
             actions={
                 connection && (
-                    <DeleteConnectionButton connection={connection} onDeleted={() => navigate('/')} />
+                    <Group gap="xs">
+                        <Button component={Link} to={`${basePath}/edit`} variant="default">
+                            Изменить
+                        </Button>
+                        <DeleteConnectionButton connection={connection} onDeleted={() => navigate('/', { replace: true })} />
+                    </Group>
                 )
             }
         >

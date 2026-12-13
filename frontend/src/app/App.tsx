@@ -30,6 +30,7 @@ function App() {
                             <Route element={<RequireAuth />}>
                                 <Route index element={<ConnectionsPage />} />
                                 <Route path="connections/new" element={<ConnectionFormPage />} />
+                                <Route path="connections/:connectionId/edit" element={<ConnectionFormPage />} />
 
                                 <Route path="connections/:connectionId" element={<ConnectionPage />}>
                                     <Route index element={<OverviewPage />} />

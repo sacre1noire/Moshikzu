@@ -3,6 +3,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { deleteConnection } from '../../entities/connection/api'
+import { forgetLastConnection } from '../../entities/connection/lastConnection'
 import type { Connection } from '../../entities/connection/model'
 import { getErrorMessage } from '../../shared/lib/getErrorMessage'
 
@@ -27,6 +28,7 @@ function DeleteConnectionButton({ connection, onDeleted }: DeleteConnectionButto
 
         try {
             await deleteConnection(connection.id)
+            forgetLastConnection(connection.id)
             close()
             onDeleted()
         } catch (err) {
@@ -47,7 +49,7 @@ function DeleteConnectionButton({ connection, onDeleted }: DeleteConnectionButto
                 Удалить
             </Button>
 
-            <Modal opened={opened} onClose={close} title="Удалить подключение?" centered>
+            <Modal opened={opened} onClose={() => { if (!deleting) close() }} title="Удалить подключение?" centered>
                 <Stack>
                     <Text size="sm">
                         Подключение «{connection.name}» будет удалено вместе с историей анализов,

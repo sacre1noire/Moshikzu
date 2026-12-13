@@ -1,5 +1,12 @@
 const STORAGE_KEY = 'moshikzu:last-connection-id'
 
+export function forgetLastConnection(id: number): void {
+    try {
+        if (getLastConnectionId() === id) localStorage.removeItem(STORAGE_KEY)
+    } catch {
+    }
+}
+
 export function rememberLastConnection(id: number): void {
     try {
         localStorage.setItem(STORAGE_KEY, String(id))
