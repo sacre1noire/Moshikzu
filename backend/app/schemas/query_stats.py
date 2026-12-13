@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -22,6 +23,26 @@ class WindowRead(BaseModel):
     skipped: int
 
 
+class MetricAssessment(BaseModel):
+    value: float
+    median: float
+    mad: float
+    threshold: float
+    score: float
+
+
+class StatisticalAnalysis(BaseModel):
+    version: str
+    status: Literal["cold_start", "scored"]
+    history_size: int
+    required_history: int
+    calls_per_minute: MetricAssessment | None = None
+    mean_exec_ms: MetricAssessment | None = None
+    score: float | None = None
+    is_anomaly: bool | None = None
+    reasons: list[Literal["frequency_spike", "latency_spike"]]
+
+
 class SampleRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -32,3 +53,4 @@ class SampleRead(BaseModel):
     calls: int
     total_exec_ms: float
     mean_exec_ms: float
+    statistical_analysis: StatisticalAnalysis | None = None

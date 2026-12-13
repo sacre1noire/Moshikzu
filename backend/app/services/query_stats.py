@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.connection import Connection
 from app.models.query_stats import QueryMonitor, QuerySample, QueryWindow
+from app.services.query_anomalies import assess_window
 from app.services.target_database import TargetDatabaseError, open_target
 
 NORMALIZER_VERSION = "postgres-scan-v1"
@@ -102,6 +103,7 @@ def record_reading(db: Session, monitor: QueryMonitor, reading: Reading) -> None
         )
         db.add(window)
         db.flush()
+        samples = []
         for key, (calls, elapsed, since) in reading.counters.items():
             baseline = monitor.counters.get(key)
             if baseline is not None:
@@ -121,7 +123,7 @@ def record_reading(db: Session, monitor: QueryMonitor, reading: Reading) -> None
             if not template:
                 window.skipped += 1
                 continue
-            db.add(QuerySample(
+            samples.append(QuerySample(
                 window_id=window.id,
                 statement_key=key,
                 template_hash=sha256(template.encode()).hexdigest(),
@@ -129,6 +131,8 @@ def record_reading(db: Session, monitor: QueryMonitor, reading: Reading) -> None
                 calls=calls,
                 total_exec_ms=elapsed,
             ))
+        assess_window(db, window, samples)
+        db.add_all(samples)
 
     monitor.error_message = None
     monitor.epoch = reading.epoch

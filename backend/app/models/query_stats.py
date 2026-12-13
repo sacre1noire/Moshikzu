@@ -44,6 +44,7 @@ class QuerySample(Base):
     query: Mapped[str] = mapped_column(Text)
     calls: Mapped[int] = mapped_column(BigInteger)
     total_exec_ms: Mapped[float]
+    statistical_analysis: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
     @property
     def mean_exec_ms(self) -> float:
