@@ -12,7 +12,8 @@ from app.db.session import SessionLocal
 from app.models.analysis_run import AnalysisRun
 from app.models.connection import Connection
 from app.services.schema_rules import analyze_schema
-from app.services.schema_snapshots import collect_tables, save_snapshot
+from app.services.schema_snapshots import collect_tables, get_snapshot, save_snapshot
+from app.services.table_activity import analyze_activity
 from app.services.target_database import TargetDatabaseError
 
 logger = logging.getLogger("moshikzu.worker")
@@ -83,6 +84,9 @@ def analyze(run_id: int) -> None:
         fields = ("owner_id", "host", "port", "database", "username", "encrypted_password")
         if any(getattr(current, field) != getattr(connection, field) for field in fields):
             raise TargetDatabaseError("Параметры подключения изменились. Запустите анализ повторно.")
+        previous = get_snapshot(db, connection.id, connection.owner_id, None)
+        if previous is not None:
+            findings.extend(analyze_activity(run_id, tables, previous.tables))
         save_snapshot(db, run, tables)
         db.add_all(findings)
         run.status = "done"

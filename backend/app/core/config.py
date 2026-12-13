@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     auth_refresh_ttl_seconds: int = Field(default=604800, gt=0)
     auth_cookie_secure: bool = True
     query_interval_seconds: int = Field(default=60, ge=5)
+    table_changes_per_minute: int = Field(default=1000, gt=0)
 
 
 settings = Settings()

@@ -37,6 +37,28 @@ function TableDetailsPage() {
                         <Text size="sm" c="dimmed">Запуск #{table.run_id}</Text>
 
                         <Card withBorder>
+                            <Title order={4} mb="xs">Изменения строк</Title>
+                            {table.activity ? (
+                                <>
+                                    <Text>
+                                        {table.activity.changes_per_minute.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}
+                                        {' '}изменений в минуту за интервал {table.activity.interval_seconds.toFixed(1)} с
+                                    </Text>
+                                    <Text size="sm">
+                                        Вставлено {table.activity.inserted} · Обновлено {table.activity.updated}
+                                        {' '}· Удалено {table.activity.deleted}
+                                    </Text>
+                                </>
+                            ) : (
+                                <Text size="sm" c="dimmed">
+                                    {table.activity_available
+                                        ? 'Нет сопоставимого замера. Повторите анализ через 10 секунд или позже.'
+                                        : 'В этом снимке нет счётчиков изменений таблицы.'}
+                                </Text>
+                            )}
+                        </Card>
+
+                        <Card withBorder>
                             <Table.ScrollContainer minWidth={480}>
                                 <Table>
                                     <Table.Thead>

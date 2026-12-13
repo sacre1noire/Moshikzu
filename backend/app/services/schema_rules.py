@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from app.models.finding import Finding
 from app.schemas.schema_snapshot import IndexInfo, TableInfo
@@ -14,7 +14,7 @@ def covers_foreign_key(index: IndexInfo, columns: frozenset[str]) -> bool:
     return frozenset(prefix) == columns
 
 
-def analyze_schema(run_id: int, tables: list[TableInfo]) -> Iterator[Finding]:
+def analyze_schema(run_id: int, tables: Sequence[TableInfo]) -> Iterator[Finding]:
     for table in tables:
         if not table.primary_key:
             yield Finding(

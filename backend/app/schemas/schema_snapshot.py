@@ -30,7 +30,17 @@ class ForeignKeyInfo(BaseModel):
     references_columns: list[str]
 
 
+class TableActivity(BaseModel):
+    interval_seconds: float
+    inserted: int
+    updated: int
+    deleted: int
+    changes_per_minute: float
+
+
 class TableInfo(BaseModel):
+    activity: TableActivity | None = None
+    activity_available: bool = False
     schema_name: str
     name: str
     columns: list[ColumnInfo] = Field(default_factory=list)

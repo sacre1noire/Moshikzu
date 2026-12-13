@@ -24,7 +24,17 @@ export interface IndexInfo {
     is_valid: boolean
 }
 
+export interface TableActivity {
+    interval_seconds: number
+    inserted: number
+    updated: number
+    deleted: number
+    changes_per_minute: number
+}
+
 export interface TableInfo {
+    activity_available?: boolean
+    activity?: TableActivity | null
     schema_name: string
     name: string
     columns: ColumnInfo[]

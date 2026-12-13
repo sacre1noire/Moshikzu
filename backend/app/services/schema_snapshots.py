@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from psycopg.rows import dict_row
 from sqlalchemy import cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
@@ -6,14 +9,22 @@ from sqlalchemy.orm import Session
 from app.models.analysis_run import AnalysisRun
 from app.models.connection import Connection
 from app.models.schema_snapshot import SchemaSnapshot
-from app.schemas.schema_snapshot import ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo
+from app.schemas.schema_snapshot import ColumnInfo, ForeignKeyInfo, IndexInfo
+from app.services.table_activity import CollectedTable, WriteSample
 from app.services.target_database import open_target
 
 
 TABLES = """
-    SELECT t.oid, n.nspname AS schema_name, t.relname AS name
+    SELECT t.oid, n.nspname AS schema_name, t.relname AS name,
+           extract(epoch FROM statement_timestamp())::float8 AS sampled_at,
+           extract(epoch FROM pg_postmaster_start_time()) AS started_at,
+           d.datid, extract(epoch FROM d.stats_reset) AS reset_at,
+           s.n_tup_ins, s.n_tup_upd, s.n_tup_del
     FROM pg_class t
     JOIN pg_namespace n ON n.oid = t.relnamespace
+    LEFT JOIN pg_stat_database d ON d.datname = current_database()
+    LEFT JOIN pg_stat_user_tables s ON s.relid = t.oid AND t.relkind = 'r'
+        AND current_setting('track_counts')::boolean
     WHERE t.relkind IN ('r', 'p')
       AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
       AND has_schema_privilege(n.oid, 'USAGE')
@@ -69,12 +80,31 @@ INDEXES = """
 """
 
 
-def collect_tables(connection: Connection) -> list[TableInfo]:
+def _collect_table(connection: Connection, row: dict) -> CollectedTable:
+    table = CollectedTable.model_validate(row)
+    if row["n_tup_ins"] is None or row["datid"] is None:
+        return table
+    identity = (
+        connection.host, connection.port, connection.database, row["datid"],
+        str(row["started_at"]), str(row["reset_at"]), row["oid"],
+    )
+    table.write_sample = WriteSample(
+        source=hashlib.sha256(json.dumps(identity).encode()).hexdigest(),
+        sampled_at=row["sampled_at"],
+        inserted=row["n_tup_ins"],
+        updated=row["n_tup_upd"],
+        deleted=row["n_tup_del"],
+    )
+    table.activity_available = True
+    return table
+
+
+def collect_tables(connection: Connection) -> list[CollectedTable]:
     with open_target(connection) as target, target.cursor(row_factory=dict_row) as cursor:
         # Все четыре выборки должны описывать одну версию каталога.
         cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         cursor.execute(TABLES)
-        tables = {row["oid"]: TableInfo.model_validate(row) for row in cursor}
+        tables = {row["oid"]: _collect_table(connection, row) for row in cursor}
         if not tables:
             return []
         ids = list(tables)
@@ -102,7 +132,7 @@ def collect_tables(connection: Connection) -> list[TableInfo]:
     return list(tables.values())
 
 
-def save_snapshot(db: Session, run: AnalysisRun, tables: list[TableInfo]) -> None:
+def save_snapshot(db: Session, run: AnalysisRun, tables: list[CollectedTable]) -> None:
     # Завершение запуска и запись результатов фиксирует вызывающая сторона одной транзакцией.
     db.add(SchemaSnapshot(run_id=run.id, tables=[table.model_dump() for table in tables]))
     run.tables_count = len(tables)
