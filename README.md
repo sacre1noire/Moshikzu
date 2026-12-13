@@ -111,6 +111,44 @@ users
 
 Нарушение правила → ответ `409 Conflict` с описанием причины.
 
+## Запуск через Docker Compose
+
+Для локального запуска нужны Docker Engine и Docker Compose v2. Из корня репозитория
+создайте `.env` рядом с `compose.yaml`. Для запуска отдельных сервисов без Docker
+ниже приведены инструкции с отдельным файлом `backend/.env`.
+
+```bash
+cp -n .env.example .env
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+При первой настройке запишите первое значение в `POSTGRES_PASSWORD`, второе в `JWT_SECRET`.
+Для локального HTTP оставьте `AUTH_COOKIE_SECURE=false`. При повторном запуске используйте
+сохранённые значения. PostgreSQL устанавливает пароль при инициализации пустого тома.
+
+```bash
+docker compose up -d --build
+docker compose ps -a
+```
+
+Compose запускает служебную PostgreSQL в контейнере `db`. После её готовности `migrate`
+выполняет `alembic upgrade head` и завершается с кодом 0. Затем стартует FastAPI.
+Когда проверка `/health/db` проходит, запускается Nginx с собранным frontend.
+На хосте доступен только порт `web` на loopback. Его можно изменить через `WEB_PORT`.
+
+- [Приложение](http://127.0.0.1:8080/)
+- [Swagger UI](http://127.0.0.1:8080/api/docs)
+- [Проверка служебной БД](http://127.0.0.1:8080/api/health/db)
+
+Для просмотра логов и остановки проекта используйте команды из корня репозитория.
+Данные сохраняются в именованном томе `postgres_data` между запусками.
+
+```bash
+docker compose logs db migrate api web
+docker compose down
+```
+
 ## Запуск backend
 
 Требуется Python 3.12+ и PostgreSQL.
