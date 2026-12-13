@@ -4,6 +4,9 @@ export interface AnalysisRun {
     id: number
     connection_id: number
     status: RunStatus
+    automatic: boolean
+    claimed_at: string | null
+    error_message: string | null
     tables_count: number | null
     started_at: string
     finished_at: string | null

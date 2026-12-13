@@ -1,10 +1,11 @@
-import { SimpleGrid, Stack, Table, Title } from '@mantine/core'
+import { EmptyState, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
 import { useCallback } from 'react'
 import { getFindings } from '../../entities/finding/api'
 import type { Finding } from '../../entities/finding/model'
 import { getRuns } from '../../entities/run/api'
 import { getLatestDoneRun, type AnalysisRun } from '../../entities/run/model'
 import RunStatusBadge from '../../entities/run/RunStatusBadge'
+import RunAnalysis from '../../features/run-analysis/RunAnalysis'
 import { formatDate } from '../../shared/lib/formatDate'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
@@ -30,55 +31,75 @@ function OverviewPage() {
     const request = useRequest(load)
 
     return (
-        <DataState
-            request={request}
-            isEmpty={(overview) => overview.runs.length === 0}
-            emptyTitle="Анализ ещё не запускался"
-            emptyDescription="Здесь появятся сводка и история запусков"
-        >
+        <DataState request={request}>
             {({ runs, lastDoneRun, findings }) => (
                 <Stack>
-                    <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                        <StatCard value={lastDoneRun?.tables_count ?? '—'} label="Таблиц в схеме" />
-                        <StatCard value={lastDoneRun ? findings.length : '—'} label="Проблем найдено" />
-                        <StatCard
-                            value={lastDoneRun?.finished_at ? formatDate(lastDoneRun.finished_at) : '—'}
-                            label="Последний успешный анализ"
+                    <RunAnalysis connectionId={connectionId} runs={runs} reload={request.reload} />
+                    {runs.length === 0 ? (
+                        <EmptyState
+                            title="Анализ ещё не запускался"
+                            description="Запустите анализ, чтобы собрать схему и проверить ключи и индексы"
+                            py="xl"
                         />
-                    </SimpleGrid>
-
-                    <Title order={4}>История запусков</Title>
-
-                    <Table.ScrollContainer minWidth={560}>
-                        <Table>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Запуск</Table.Th>
-                                    <Table.Th>Статус</Table.Th>
-                                    <Table.Th>Начат</Table.Th>
-                                    <Table.Th>Завершён</Table.Th>
-                                    <Table.Th>Таблиц</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-
-                            <Table.Tbody>
-                                {runs.map((run) => (
-                                    <Table.Tr key={run.id}>
-                                        <Table.Td>#{run.id}</Table.Td>
-                                        <Table.Td>
-                                            <RunStatusBadge status={run.status} />
-                                        </Table.Td>
-                                        <Table.Td>{formatDate(run.started_at)}</Table.Td>
-                                        <Table.Td>{run.finished_at ? formatDate(run.finished_at) : '—'}</Table.Td>
-                                        <Table.Td>{run.tables_count ?? '—'}</Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
+                    ) : (
+                        <OverviewResults runs={runs} lastDoneRun={lastDoneRun} findings={findings} />
+                    )}
                 </Stack>
             )}
         </DataState>
+    )
+}
+
+function OverviewResults({ runs, lastDoneRun, findings }: Overview) {
+    return (
+        <Stack>
+            <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                <StatCard value={lastDoneRun?.tables_count ?? '—'} label="Таблиц в схеме" />
+                <StatCard value={lastDoneRun ? findings.length : '—'} label="Проблем найдено" />
+                <StatCard
+                    value={lastDoneRun?.finished_at ? formatDate(lastDoneRun.finished_at) : '—'}
+                    label="Последний успешный анализ"
+                />
+            </SimpleGrid>
+
+            <Title order={4}>История запусков</Title>
+
+            <Table.ScrollContainer minWidth={700}>
+                <Table>
+                    <Table.Thead>
+                        <Table.Tr>
+                            <Table.Th>Запуск</Table.Th>
+                            <Table.Th>Статус</Table.Th>
+                            <Table.Th>Создан</Table.Th>
+                            <Table.Th>Взят в работу</Table.Th>
+                            <Table.Th>Завершён</Table.Th>
+                            <Table.Th>Таблиц</Table.Th>
+                        </Table.Tr>
+                    </Table.Thead>
+
+                    <Table.Tbody>
+                        {runs.map((run) => (
+                            <Table.Tr key={run.id}>
+                                <Table.Td>
+                                    #{run.id}
+                                    <Text size="xs" c="dimmed">{run.automatic ? 'Автоматический' : 'Ручной'}</Text>
+                                </Table.Td>
+                                <Table.Td>
+                                    <RunStatusBadge status={run.status} />
+                                    {run.error_message && (
+                                        <Text size="sm" c="red" mt={4}>{run.error_message}</Text>
+                                    )}
+                                </Table.Td>
+                                <Table.Td>{formatDate(run.started_at)}</Table.Td>
+                                <Table.Td>{run.claimed_at ? formatDate(run.claimed_at) : '—'}</Table.Td>
+                                <Table.Td>{run.finished_at ? formatDate(run.finished_at) : '—'}</Table.Td>
+                                <Table.Td>{run.tables_count ?? '—'}</Table.Td>
+                            </Table.Tr>
+                        ))}
+                    </Table.Tbody>
+                </Table>
+            </Table.ScrollContainer>
+        </Stack>
     )
 }
 

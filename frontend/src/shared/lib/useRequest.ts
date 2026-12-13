@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from './getErrorMessage'
 
 export interface RequestState<T> {
@@ -17,6 +17,7 @@ interface Result<T> {
 
 export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>): RequestState<T> {
     const [attempt, setAttempt] = useState(0)
+    const reload = useCallback(() => setAttempt((value) => value + 1), [])
     const [result, setResult] = useState<Result<T> | null>(null)
 
     useEffect(() => {
@@ -40,6 +41,6 @@ export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>): Req
         data: isFresh ? result.data : null,
         error: isFresh ? result.error : null,
         loading: !isFresh,
-        reload: () => setAttempt((value) => value + 1),
+        reload,
     }
 }
