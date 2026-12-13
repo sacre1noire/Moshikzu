@@ -3,6 +3,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import CurrentUser, DbSession, IdPath, get_connection_or_404
+from app.core.config import settings
 from app.models.query_stats import QueryMonitor, QuerySample, QueryWindow
 from app.schemas.query_stats import MonitorStatus, SampleRead, WindowRead
 
@@ -17,8 +18,8 @@ def monitor_status(connection_id: IdPath, user: CurrentUser, db: DbSession):
         .where(QueryMonitor.connection_id == connection_id)
     ).mappings().first()
     if monitor is None:
-        return MonitorStatus(enabled=False)
-    return MonitorStatus(enabled=True, **monitor)
+        return MonitorStatus(ml_enabled=settings.ml_enabled, enabled=False)
+    return MonitorStatus(ml_enabled=settings.ml_enabled, enabled=True, **monitor)
 
 
 @router.post("", status_code=204)
@@ -55,3 +56,24 @@ def list_samples(connection_id: IdPath, window_id: IdPath, user: CurrentUser, db
         select(QuerySample).where(QuerySample.window_id == window_id)
         .order_by(QuerySample.calls.desc(), QuerySample.id)
     ).all()
+
+
+@router.post("/windows/{window_id}/ml", status_code=202, response_model=WindowRead)
+def queue_ml(connection_id: IdPath, window_id: IdPath, user: CurrentUser, db: DbSession):
+    get_connection_or_404(db, connection_id, user.id)
+    window = db.scalar(
+        select(QueryWindow)
+        .where(QueryWindow.id == window_id, QueryWindow.connection_id == connection_id)
+        .with_for_update()
+    )
+    if window is None:
+        raise HTTPException(status_code=404, detail="Observation window not found")
+    if not settings.ml_enabled:
+        raise HTTPException(status_code=409, detail="ML-анализ отключён.")
+    if window.ml_status not in {"disabled", "failed"}:
+        raise HTTPException(status_code=409, detail="Окно уже поставлено в очередь или обработано.")
+    window.ml_error = None
+    window.ml_status = "pending"
+    db.commit()
+    db.refresh(window)
+    return window

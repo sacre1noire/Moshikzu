@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,7 +22,7 @@ class QueryMonitor(Base):
 
 class QueryWindow(Base):
     __tablename__ = "query_windows"
-    __table_args__ = (UniqueConstraint("stream_id", "ended_at"),)
+    __table_args__ = (UniqueConstraint("stream_id", "ended_at"), Index("ix_query_windows_ml_status_id", "ml_status", "id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     connection_id: Mapped[int] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), index=True)
@@ -31,6 +31,9 @@ class QueryWindow(Base):
     ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     normalizer_version: Mapped[str]
     skipped: Mapped[int]
+    ml_status: Mapped[str] = mapped_column(server_default="disabled")
+    ml_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ml_error: Mapped[str | None] = mapped_column(Text)
 
 
 class QuerySample(Base):
@@ -45,7 +48,18 @@ class QuerySample(Base):
     calls: Mapped[int] = mapped_column(BigInteger)
     total_exec_ms: Mapped[float]
     statistical_analysis: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    ml_analysis: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
     @property
     def mean_exec_ms(self) -> float:
         return self.total_exec_ms / self.calls
+
+
+class QueryEmbedding(Base):
+    __tablename__ = "query_embeddings"
+
+    connection_id: Mapped[int] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), primary_key=True)
+    normalizer_version: Mapped[str] = mapped_column(primary_key=True)
+    model_digest: Mapped[str] = mapped_column(primary_key=True)
+    template_hash: Mapped[str] = mapped_column(primary_key=True)
+    vector: Mapped[bytes]

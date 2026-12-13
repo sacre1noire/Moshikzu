@@ -6,6 +6,7 @@ from pglast.parser import ParseError, scan
 from psycopg import errors, sql
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.connection import Connection
 from app.models.query_stats import QueryMonitor, QuerySample, QueryWindow
 from app.services.query_anomalies import assess_window
@@ -132,6 +133,8 @@ def record_reading(db: Session, monitor: QueryMonitor, reading: Reading) -> None
                 total_exec_ms=elapsed,
             ))
         assess_window(db, window, samples)
+        if settings.ml_enabled:
+            window.ml_status = "pending" if samples else "done"
         db.add_all(samples)
 
     monitor.error_message = None
