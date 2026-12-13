@@ -16,7 +16,7 @@ class Connection(Base):
     port: Mapped[int] = mapped_column()
     database: Mapped[str] = mapped_column()
     username: Mapped[str] = mapped_column()
-    password: Mapped[str] = mapped_column()
+    encrypted_password: Mapped[str] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     runs: Mapped[list["AnalysisRun"]] = relationship(

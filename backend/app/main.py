@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -12,6 +13,16 @@ app.include_router(connections.router)
 app.include_router(analysis_runs.router)
 app.include_router(findings.router)
 app.include_router(query_logs.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    # FastAPI включает исходное значение поля в ошибку, в том числе для паролей.
+    errors = [
+        {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.exception_handler(ConflictError)

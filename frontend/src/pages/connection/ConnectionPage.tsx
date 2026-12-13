@@ -4,6 +4,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { getConnection } from '../../entities/connection/api'
 import { rememberLastConnection } from '../../entities/connection/lastConnection'
 import { getConnectionAddress } from '../../entities/connection/model'
+import CheckConnection from '../../features/check-connection/CheckConnection'
 import DeleteConnectionButton from '../../features/delete-connection/DeleteConnectionButton'
 import { useNumberParam } from '../../shared/lib/useNumberParam'
 import { useRequest } from '../../shared/lib/useRequest'
@@ -45,8 +46,9 @@ function ConnectionPage() {
             }
         >
             <DataState request={request}>
-                {() => (
+                {(record) => (
                     <Stack>
+                        <CheckConnection key={record.id} id={record.id} />
                         <Group gap="xs">
                             <NavButton to={basePath}>Обзор</NavButton>
                             <NavButton to={`${basePath}/schema`}>Граф схемы</NavButton>

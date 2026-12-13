@@ -1,10 +1,15 @@
 from sqlalchemy import select
 
+from app.core.connection_passwords import encrypt_password
 from app.models.connection import Connection
 
 
 def create_connection(db, data, owner_id):
-    connection = Connection(owner_id=owner_id, **data.model_dump())
+    connection = Connection(
+        owner_id=owner_id,
+        encrypted_password=encrypt_password(data.password),
+        **data.model_dump(exclude={"password"}),
+    )
     db.add(connection)
     db.commit()
     db.refresh(connection)
@@ -22,7 +27,10 @@ def get_connection(db, connection_id, owner_id):
 
 
 def update_connection(db, connection, data):
-    for key, value in data.model_dump(exclude_unset=True, exclude_none=True).items():
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    if "password" in changes:
+        connection.encrypted_password = encrypt_password(changes.pop("password"))
+    for key, value in changes.items():
         setattr(connection, key, value)
     db.commit()
     db.refresh(connection)

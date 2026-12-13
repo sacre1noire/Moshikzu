@@ -21,6 +21,11 @@ class ConnectionUpdate(BaseModel):
     password: str | None = Field(default=None, min_length=1)
 
 
+class ConnectionCheck(BaseModel):
+    reachable: bool
+    message: str
+
+
 class ConnectionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

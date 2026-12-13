@@ -8,6 +8,11 @@ export interface Connection {
     created_at: string
 }
 
+export interface ConnectionCheck {
+    reachable: boolean
+    message: string
+}
+
 export interface ConnectionCreate {
     name: string
     host: string

@@ -1,9 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -20,27 +17,6 @@ REFRESH_COOKIE_PATH = "/auth"
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 
-class AuthRoute(APIRoute):
-    def get_route_handler(self):
-        handler = super().get_route_handler()
-
-        async def handle_request(request: Request) -> Response:
-            try:
-                return await handler(request)
-            except RequestValidationError as exc:
-                # Входные данные могут содержать пароль, поэтому возвращаем только описание ошибки.
-                errors = [
-                    {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
-                    for error in exc.errors()
-                ]
-                return JSONResponse(
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    content={"detail": errors},
-                )
-
-        return handle_request
-
-
 def require_same_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if origin is not None and origin != f"{request.url.scheme}://{request.url.netloc}":
@@ -48,7 +24,7 @@ def require_same_origin(request: Request) -> None:
 
 
 router = APIRouter(
-    prefix="/auth", tags=["auth"], route_class=AuthRoute, dependencies=[Depends(require_same_origin)]
+    prefix="/auth", tags=["auth"], dependencies=[Depends(require_same_origin)]
 )
 
 

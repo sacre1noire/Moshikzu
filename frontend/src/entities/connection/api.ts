@@ -1,5 +1,9 @@
 import { apiRequest } from '../../shared/api/client'
-import type { Connection, ConnectionCreate } from './model'
+import type { Connection, ConnectionCheck, ConnectionCreate } from './model'
+
+export function checkConnection(id: number, signal: AbortSignal): Promise<ConnectionCheck> {
+    return apiRequest(`/connections/${id}/check`, { method: 'POST', signal })
+}
 
 export function getConnections(signal?: AbortSignal): Promise<Connection[]> {
     return apiRequest('/connections', { signal })

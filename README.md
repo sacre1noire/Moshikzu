@@ -84,7 +84,7 @@ users
 |---|---|---|
 | `users` | аккаунты Moshikzu | `id` (PK), уникальный `email`, хеш пароля Argon2id и `created_at` |
 | `auth_sessions` | сессии входа | `id` (PK), `user_id` (FK → `users.id`), `refresh_token_hash`, `expires_at`, `revoked_at` |
-| `connections` | параметры подключения к анализируемой БД | `id` (PK), `owner_id` (FK → `users.id`), `name`, `host`, `port`, `database`, `username`, `password`, `created_at` |
+| `connections` | параметры подключения к анализируемой БД | `id` (PK), `owner_id` (FK → `users.id`), `name`, `host`, `port`, `database`, `username`, `encrypted_password`, `created_at` |
 | `analysis_runs` | запуск анализа для подключения | `id` (PK), `connection_id` (FK → `connections.id`), `status` (`pending` / `running` / `done` / `failed`), `tables_count` (может быть пустым), `started_at`, `finished_at` (может быть пустым) |
 | `findings` | проблема, найденная при анализе | `id` (PK), `run_id` (FK → `analysis_runs.id`), `table_name`, `severity` (`low` / `medium` / `high`), `title`, `description` |
 | `query_log_entries` | SQL-запрос из журнала подключения | `id` (PK), `connection_id` (FK → `connections.id`), `query`, `is_anomaly`, `executed_at` |
@@ -93,7 +93,8 @@ users
 При удалении запуска удаляются его находки. При удалении пользователя БД удаляет его сессии
 и сбрасывает `owner_id` его подключений.
 
-Пароль подключения хранится в БД, но не возвращается ни в одном ответе API.
+Пароль целевой PostgreSQL шифруется через Fernet. API исключает пароль и шифротекст из ответов.
+При редактировании пустое поле пароля сохраняет прежнее значение.
 Все даты хранятся с часовым поясом и отдаются API в UTC.
 
 Сервер устанавливает `connections.owner_id` по текущему пользователю при создании подключения.
@@ -111,6 +112,18 @@ users
 
 Нарушение правила → ответ `409 Conflict` с описанием причины.
 
+## Обновление существующей служебной БД
+
+Перед первым переходом на шифрование остановите старый backend и сделайте резервную копию
+служебной БД через `pg_dump`. Копия содержит открытые пароли, храните её в защищённом месте.
+Добавьте в используемый `.env` отдельный `CONNECTION_ENCRYPTION_KEY` из 64 шестнадцатеричных
+символов. Сгенерируйте его один раз командой `openssl rand -hex 32`.
+
+Миграция `2d284917a6ae` переименует поле пароля, зашифрует каждое старое значение
+и проверит обратную расшифровку в одной транзакции. Откат этой миграции восстановит открытые
+пароли. Сохраните ключ отдельно от дампа. Для восстановления базы, запуска API и миграций
+используйте тот же ключ. При потере ключа потребуется заново указать пароли подключений.
+
 ## Запуск через Docker Compose
 
 Для локального запуска нужны Docker Engine и Docker Compose v2. Из корня репозитория
@@ -121,9 +134,11 @@ users
 cp -n .env.example .env
 openssl rand -hex 32
 openssl rand -hex 32
+openssl rand -hex 32
 ```
 
-При первой настройке запишите первое значение в `POSTGRES_PASSWORD`, второе в `JWT_SECRET`.
+При первой настройке запишите первое значение в `POSTGRES_PASSWORD`, второе в `JWT_SECRET`,
+третье в `CONNECTION_ENCRYPTION_KEY`.
 Для локального HTTP оставьте `AUTH_COOKIE_SECURE=false`. При повторном запуске используйте
 сохранённые значения. PostgreSQL устанавливает пароль при инициализации пустого тома.
 
@@ -178,6 +193,7 @@ test -f .env || cp .env.example .env
 DATABASE_URL=postgresql+psycopg://moshikzu:your_password@localhost:5432/moshikzu
 ```
 Сгенерируйте значение для `JWT_SECRET` командой `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+Для `CONNECTION_ENCRYPTION_KEY` используйте отдельное значение из `openssl rand -hex 32`.
 `AUTH_COOKIE_SECURE=false` подходит для локального запуска по HTTP. При запуске через HTTPS используйте
 `AUTH_COOKIE_SECURE=true`. Файл `.env` исключён из Git.
 
@@ -219,6 +235,7 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `GET` | `/auth/me` | получить текущего пользователя по access JWT |
 | `POST` | `/auth/logout` | отозвать текущую сессию и удалить cookie |
 | `POST` / `GET` | `/connections` | создать подключение / список |
+| `POST` | `/connections/{connection_id}/check` | проверить доступ к сохранённой PostgreSQL |
 | `GET` / `PATCH` / `DELETE` | `/connections/{connection_id}` | получить / изменить / удалить |
 | `POST` / `GET` | `/connections/{connection_id}/runs` | создать запуск анализа (без тела) / запуски подключения |
 | `GET` / `PATCH` / `DELETE` | `/runs/{run_id}` | получить / изменить / удалить |
@@ -227,6 +244,13 @@ sudo -u postgres psql -d template1 -c "REINDEX DATABASE template1;" -c "ALTER DA
 | `POST` / `GET` | `/connections/{connection_id}/query-logs` | добавить запрос в журнал / журнал подключения |
 | `GET` / `PATCH` / `DELETE` | `/query-logs/{entry_id}` | получить / изменить / удалить |
 | `GET` | `/health`, `/health/db` | проверка работы сервера и БД |
+
+В карточке подключения нажмите «Проверить подключение». Сервер от имени указанной роли
+выполняет `SELECT 1` в режиме только для чтения. Для целевой БД достаточно роли с правами
+`LOGIN` и `CONNECT` для этой проверки. Ответ проверки содержит `reachable` и `message`.
+Таймаут подключения составляет 5 секунд, выполнения SQL — 10 секунд.
+В Docker указывайте хост, доступный из контейнера API. Для базы в той же сети Compose
+подойдёт имя её сервиса. Адрес `localhost` внутри API относится к самому контейнеру.
 
 Коды ответов
 
